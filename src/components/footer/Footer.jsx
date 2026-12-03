@@ -117,11 +117,11 @@ const Footer = ({ newsPaperWrap }) => {
                   </p>
                   <p>
                     <Image src={call} alt="telephone" />
-                    +234 916 870 1802
+                    <a href="tel:+2349168701802">+234 916 870 1802</a>
                   </p>
                   <p>
                     <Image src={mail} alt="mail" />
-                    contact@tecnurx.com
+                    <a href="mailto:contact@tecnurx.com">contact@tecnurx.com</a>
                   </p>
                 </div>
                 <div className="addy-block addy-block2">
@@ -133,11 +133,11 @@ const Footer = ({ newsPaperWrap }) => {
                   </p>
                   <p>
                     <Image src={call} alt="telephone" />
-                    +86 159 2016 5954
+                    <a href="tel:+8615920165954">+86 159 2016 5954</a>
                   </p>
                   <p>
                     <Image src={mail} alt="mail" />
-                    contact@tecnurx.com
+                    <a href="mailto:contact@tecnurx.com">contact@tecnurx.com</a>
                   </p>
                 </div>
               </div>

@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState, useEffect, Suspense } from "react";
-import logimage from "@/assets/images/login.svg";
 import logo from "@/assets/images/logo.png";
 import Image from "next/image";
 import "./login.css";
@@ -161,15 +160,6 @@ const Login = () => {
   return (
     <div className="login-page-container">
       <div className="login-wrap">
-        <div className="login-image-col">
-          <Image
-            className="sideimage"
-            src={logimage}
-            alt="TecNurx Devices"
-            priority
-          />
-        </div>
-
         <div className="card-wrap">
           <div className="login-card">
             <Link href="/" className="logi-logo" aria-label="TecNurx Home">

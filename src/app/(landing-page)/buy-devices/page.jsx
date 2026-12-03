@@ -1,16 +1,8 @@
 import React from "react";
-import Footer from "@/components/footer/Footer";
-import './buy.css'
+import FeatureComingSoon from "@/components/FeatureComingSoon";
 
 const BuyDevices = () => {
-  return (
-    <>
-      <div className='buy-device'>
-        <div>Coming soon...</div>
-      </div>
-      <Footer />
-    </>
-  );
+  return <FeatureComingSoon />;
 };
 
 export default BuyDevices;

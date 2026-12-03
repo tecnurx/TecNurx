@@ -94,6 +94,67 @@
   stroke: #000000;
 }
 
+/* Collapsible Navigation Group (Finances) */
+.ad-sidebar-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ad-sidebar-group-btn {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: #9ca3af;
+  background: transparent;
+  border: none;
+  padding: 10px 14px;
+  border-radius: 12px;
+  transition: all 0.16s ease;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  box-sizing: border-box;
+  font-family: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.ad-sidebar-group-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+
+.ad-sidebar-group-btn.has-active {
+  background: rgba(255, 184, 0, 0.12);
+  color: #ffb800;
+  font-weight: 600;
+}
+
+.ad-sidebar-chevron {
+  transition: transform 0.2s ease;
+  flex-shrink: 0;
+}
+
+.ad-sidebar-chevron.open {
+  transform: rotate(180deg);
+}
+
+.ad-sidebar-submenu {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-left: 14px;
+  margin: 2px 0 4px 12px;
+  border-left: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.ad-sidebar-submenu a {
+  padding: 8px 12px;
+  font-size: 13px;
+}
+
 /* Footer Actions */
 .ad-sidebar-footer {
   margin-top: 16px;

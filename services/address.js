@@ -18,7 +18,7 @@ export const addressService = {
   },
 
   updateAddress: async (addressId, payload) => {
-    const response = await axios.put(`/addresses/${addressId}`, payload);
+    const response = await axios.patch(`/addresses/${addressId}`, payload);
     return response.data;
   },
 

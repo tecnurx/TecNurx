@@ -16,6 +16,7 @@ import {
   Camera,
   MapPin,
   Trash2,
+  Pencil,
 } from "lucide-react";
 import TecNurxLoader from "@/components/TecNurxLoader";
 import { toast } from "@/components/CustomToast";
@@ -49,6 +50,7 @@ const EngineerAccountSetup = () => {
     isDefault: false,
   });
   const [savingAddress, setSavingAddress] = useState(false);
+  const [editingAddressId, setEditingAddressId] = useState(null);
   const [addressError, setAddressError] = useState("");
   const [addressSuccess, setAddressSuccess] = useState("");
 
@@ -140,7 +142,7 @@ const EngineerAccountSetup = () => {
 
     setSavingAddress(true);
     try {
-      await addressService.createAddress({
+      const payload = {
         type: addressForm.type || "pickup",
         label: addressForm.label.trim(),
         streetAddress: addressForm.streetAddress.trim(),
@@ -149,11 +151,21 @@ const EngineerAccountSetup = () => {
         postalCode: addressForm.postalCode?.trim() || "",
         country: addressForm.country || "Nigeria",
         isDefault: Boolean(addressForm.isDefault),
-      });
+      };
+
+      if (editingAddressId) {
+        await addressService.updateAddress(editingAddressId, payload);
+      } else {
+        await addressService.createAddress(payload);
+      }
 
       await fetchAddresses();
-      setAddressSuccess("Address added successfully!");
-      toast.success("Address added successfully!");
+      const msg = editingAddressId
+        ? "Address updated successfully!"
+        : "Address added successfully!";
+      setAddressSuccess(msg);
+      toast.success(msg);
+      setEditingAddressId(null);
       setAddressForm({
         type: "pickup",
         label: "",
@@ -539,21 +551,53 @@ const EngineerAccountSetup = () => {
                           • {serviceable ? "Serviceable" : "Outside coverage"}
                         </span>
                         {addrId && (
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteAddress(addrId)}
-                            title="Delete address"
-                            style={{
-                              background: "none",
-                              border: "none",
-                              color: "#94a3b8",
-                              cursor: "pointer",
-                              padding: "4px",
-                              display: "flex",
-                            }}
-                          >
-                            <Trash2 size={15} />
-                          </button>
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setAddressError("");
+                                setAddressSuccess("");
+                                setEditingAddressId(addrId);
+                                setAddressForm({
+                                  type: addr.type || "pickup",
+                                  label: addr.label || "",
+                                  streetAddress: addr.streetAddress || "",
+                                  city: addr.city || "",
+                                  state: addr.state || "Lagos",
+                                  postalCode: addr.postalCode || "",
+                                  country: addr.country || "Nigeria",
+                                  isDefault: Boolean(addr.isDefault),
+                                });
+                                setShowAddAddressModal(true);
+                              }}
+                              title="Edit address"
+                              style={{
+                                background: "none",
+                                border: "none",
+                                color: "#475569",
+                                cursor: "pointer",
+                                padding: "4px",
+                                display: "flex",
+                              }}
+                            >
+                              <Pencil size={15} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteAddress(addrId)}
+                              title="Delete address"
+                              style={{
+                                background: "none",
+                                border: "none",
+                                color: "#94a3b8",
+                                cursor: "pointer",
+                                padding: "4px",
+                                display: "flex",
+                              }}
+                            >
+                              <Trash2 size={15} />
+                            </button>
+                          </>
                         )}
                       </div>
                     </div>
@@ -590,6 +634,17 @@ const EngineerAccountSetup = () => {
               onClick={() => {
                 setAddressError("");
                 setAddressSuccess("");
+                setEditingAddressId(null);
+                setAddressForm({
+                  type: "pickup",
+                  label: "",
+                  streetAddress: "",
+                  city: "",
+                  state: "Lagos",
+                  postalCode: "",
+                  country: "Nigeria",
+                  isDefault: false,
+                });
                 setShowAddAddressModal(true);
               }}
             >
@@ -1021,7 +1076,7 @@ const EngineerAccountSetup = () => {
           >
             <div className="eng-acct-modal-head">
               <div>
-                <h2>Add new address</h2>
+                <h2>{editingAddressId ? "Edit address" : "Add new address"}</h2>
                 <p>Add your workshop or dispatch address for repair assignments</p>
               </div>
               <button

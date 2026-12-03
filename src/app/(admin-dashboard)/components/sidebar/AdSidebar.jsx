@@ -19,6 +19,13 @@ import {
   KeyRound,
   LifeBuoy,
   Banknote,
+  Building2,
+  ChevronDown,
+  ClipboardList,
+  FileSpreadsheet,
+  Wallet,
+  Wrench,
+  MessageSquare,
 } from "lucide-react";
 import "./adsidebar.css";
 import { SidebarContext } from "../../../../../context/SidebarContext";
@@ -34,54 +41,97 @@ const sidebarNavItems = [
     exact: true,
   },
   {
-    href: "/admin-dashboard/staff",
-    label: "Staff Members",
+    key: "operations",
+    label: "Operations",
+    icon: <Wrench size={16} />,
+    children: [
+      {
+        href: "/admin-dashboard/orders",
+        label: "Repairs (Orders)",
+        icon: <File size={15} />,
+      },
+      {
+        href: "/admin-dashboard/logistics",
+        label: "Logistics",
+        icon: <Bike size={15} />,
+      },
+      {
+        href: "/admin-dashboard/gadgets",
+        label: "Gadgets List",
+        icon: <Cog size={15} />,
+      },
+    ],
+  },
+  {
+    key: "finances",
+    label: "Finances",
+    icon: <Wallet size={16} />,
+    children: [
+      {
+        href: "/admin-dashboard/transactions",
+        label: "Transactions",
+        icon: <ArrowLeftRight size={15} />,
+      },
+      {
+        href: "/admin-dashboard/fees",
+        label: "Fee Configuration",
+        icon: <Banknote size={15} />,
+      },
+      {
+        href: "/admin-dashboard/requisitions",
+        label: "Requisitions",
+        icon: <FileSpreadsheet size={15} />,
+      },
+    ],
+  },
+  {
+    key: "people_access",
+    label: "People & Access",
     icon: <Users size={16} />,
+    children: [
+      {
+        href: "/admin-dashboard/users",
+        label: "Users",
+        icon: <UserCircle size={15} />,
+      },
+      {
+        href: "/admin-dashboard/engineers",
+        label: "Engineers",
+        icon: <UserCog size={15} />,
+      },
+      {
+        href: "/admin-dashboard/staff",
+        label: "Staff Members",
+        icon: <Users size={15} />,
+      },
+      {
+        href: "/admin-dashboard/roles",
+        label: "Roles & Permissions",
+        icon: <ShieldCheck size={15} />,
+      },
+    ],
   },
   {
-    href: "/admin-dashboard/roles",
-    label: "Roles & Permissions",
-    icon: <ShieldCheck size={16} />,
-  },
-  {
-    href: "/admin-dashboard/engineers",
-    label: "Engineers",
-    icon: <UserCog size={16} />,
-  },
-  {
-    href: "/admin-dashboard/users",
-    label: "Users",
-    icon: <UserCircle size={16} />,
-  },
-  {
-    href: "/admin-dashboard/orders",
-    label: "Repairs (Orders)",
-    icon: <File size={16} />,
-  },
-  {
-    href: "/admin-dashboard/logistics",
-    label: "Logistics",
-    icon: <Bike size={16} />,
-  },
-  {
-    href: "/admin-dashboard/transactions",
-    label: "Transactions",
-    icon: <ArrowLeftRight size={16} />,
-  },
-  {
-    href: "/admin-dashboard/gadgets",
-    label: "Gadgets List",
-    icon: <Cog size={16} />,
-  },
-  {
-    href: "/admin-dashboard/support",
-    label: "Support Tickets",
-    icon: <LifeBuoy size={16} />,
-  },
-  {
-    href: "/admin-dashboard/fees",
-    label: "Fee Config",
-    icon: <Banknote size={16} />,
+    key: "growth_support",
+    label: "Support & Growth",
+    icon: <MessageSquare size={16} />,
+    children: [
+      {
+        href: "/admin-dashboard/support",
+        label: "Support Tickets",
+        icon: <LifeBuoy size={15} />,
+      },
+      {
+        href: "/admin-dashboard/business-enquiries",
+        label: "Business Enquiries",
+        icon: <Building2 size={15} />,
+      },
+      {
+        href: "/admin-dashboard/waitlist",
+        label: "Waitlist",
+        icon: <ClipboardList size={15} />,
+      },
+    ],
   },
 ];
 
@@ -103,8 +153,25 @@ const AdSidebar = () => {
     return null;
   });
   const [unreadSupportCount, setUnreadSupportCount] = useState(0);
+  const [openGroups, setOpenGroups] = useState({});
   const pathname = usePathname();
   const router = useRouter();
+
+  useEffect(() => {
+    const activeGroup = sidebarNavItems.find(
+      (item) =>
+        Array.isArray(item.children) &&
+        item.children.some(
+          (child) =>
+            pathname === child.href || pathname?.startsWith(`${child.href}/`)
+        )
+    );
+    if (activeGroup?.key) {
+      setOpenGroups((prev) =>
+        prev[activeGroup.key] ? prev : { ...prev, [activeGroup.key]: true }
+      );
+    }
+  }, [pathname]);
 
   useEffect(() => {
     const handleUnread = (e) => {
@@ -168,16 +235,35 @@ const AdSidebar = () => {
     }
   };
 
-  const visibleNavItems = sidebarNavItems.filter((item) => {
+  const visibleNavItems = sidebarNavItems.reduce((acc, item) => {
+    if (Array.isArray(item.children)) {
+      const visibleChildren = item.children.filter((child) =>
+        hasAdminAccess(currentUser, child.href)
+      );
+      if (visibleChildren.length > 0) {
+        acc.push({ ...item, children: visibleChildren });
+      }
+      return acc;
+    }
+
     if (
       item.href === "/admin-dashboard" ||
       item.href === "/dashboard" ||
       item.label?.toLowerCase() === "dashboard"
     ) {
-      return true;
+      acc.push(item);
+      return acc;
     }
-    return hasAdminAccess(currentUser, item.href);
-  });
+
+    if (hasAdminAccess(currentUser, item.href)) {
+      acc.push(item);
+    }
+    return acc;
+  }, []);
+
+  const toggleGroup = (key) => {
+    setOpenGroups((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
 
   return (
     <>
@@ -211,6 +297,91 @@ const AdSidebar = () => {
         {/* Navigation Links */}
         <nav className="ad-sidebar-links">
           {visibleNavItems.map((item) => {
+            if (Array.isArray(item.children)) {
+              const hasActiveChild = item.children.some(
+                (child) =>
+                  pathname === child.href ||
+                  pathname?.startsWith(`${child.href}/`)
+              );
+              const isOpen = Boolean(openGroups[item.key] || hasActiveChild);
+
+              return (
+                <div key={item.key} className="ad-sidebar-group">
+                  <button
+                    type="button"
+                    className={`ad-sidebar-group-btn ${
+                      hasActiveChild ? "has-active" : ""
+                    }`}
+                    onClick={() => toggleGroup(item.key)}
+                    aria-expanded={isOpen}
+                  >
+                    <span style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+                      {item.icon}
+                      <span>{item.label}</span>
+                    </span>
+                    <ChevronDown
+                      size={15}
+                      className={`ad-sidebar-chevron ${isOpen ? "open" : ""}`}
+                    />
+                  </button>
+
+                  {isOpen && (
+                    <div className="ad-sidebar-submenu">
+                      {item.children.map((child) => {
+                        const isChildActive =
+                          pathname === child.href ||
+                          pathname?.startsWith(`${child.href}/`);
+                        return (
+                          <Link
+                            key={child.href}
+                            href={child.href}
+                            className={isChildActive ? "active" : ""}
+                            onClick={() => {
+                              closeSidebar();
+                              if (child.href === "/admin-dashboard/support") {
+                                setUnreadSupportCount(0);
+                              }
+                            }}
+                          >
+                            <span
+                              style={{
+                                display: "flex",
+                                alignItems: "center",
+                                gap: "10px",
+                              }}
+                            >
+                              {child.icon}
+                              <span>{child.label}</span>
+                            </span>
+                            {child.href === "/admin-dashboard/support" &&
+                              unreadSupportCount > 0 && (
+                                <span
+                                  style={{
+                                    background: "#ef4444",
+                                    color: "#ffffff",
+                                    fontSize: "10px",
+                                    fontWeight: "800",
+                                    minWidth: "18px",
+                                    height: "18px",
+                                    borderRadius: "9px",
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    justifyContent: "center",
+                                    padding: "0 5px",
+                                  }}
+                                >
+                                  {unreadSupportCount}
+                                </span>
+                              )}
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            }
+
             const isActive = item.exact
               ? pathname === item.href
               : pathname === item.href || pathname?.startsWith(item.href);

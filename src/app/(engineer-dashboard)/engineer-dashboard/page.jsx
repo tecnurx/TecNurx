@@ -21,6 +21,9 @@ import {
 import TecNurxLoader from "@/components/TecNurxLoader";
 import { toast } from "@/components/CustomToast";
 import WithdrawModal from "../components/WithdrawModal";
+import PendingVerificationBanner, {
+  isUnverifiedEngineerError,
+} from "../components/PendingVerificationBanner";
 
 const formatNaira = (amount) => {
   return `₦${Number(amount || 0).toLocaleString()}`;
@@ -49,6 +52,7 @@ const getStatusBadge = (statusRaw) => {
 const EngineerDashboard = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [isPendingApproval, setIsPendingApproval] = useState(false);
   const [repairs, setRepairs] = useState([]);
   const [currentUser, setCurrentUser] = useState(null);
   const [payments, setPayments] = useState([]);
@@ -84,19 +88,29 @@ const EngineerDashboard = () => {
         if (repairsRes.status === "fulfilled") {
           const data = repairsRes.value?.data?.repairs || repairsRes.value?.repairs || [];
           setRepairs(Array.isArray(data) ? data : []);
+        } else if (isUnverifiedEngineerError(repairsRes.reason)) {
+          setIsPendingApproval(true);
         }
 
         if (statsRes.status === "fulfilled") {
           setEngStats(statsRes.value?.data?.stats || {});
+        } else if (isUnverifiedEngineerError(statsRes.reason)) {
+          setIsPendingApproval(true);
         }
 
         if (paymentRes.status === "fulfilled") {
           setPayments(paymentRes.value?.data?.payments || []);
           setPaymentStats(paymentRes.value?.stats || {});
+        } else if (isUnverifiedEngineerError(paymentRes.reason)) {
+          setIsPendingApproval(true);
         }
       } catch (err) {
-        console.error("Failed to load engineer dashboard:", err);
-        setError(err.message || "Failed to load dashboard data.");
+        if (isUnverifiedEngineerError(err)) {
+          setIsPendingApproval(true);
+        } else {
+          console.error("Failed to load engineer dashboard:", err);
+          setError(err.message || "Failed to load dashboard data.");
+        }
       } finally {
         setLoading(false);
       }
@@ -129,13 +143,19 @@ const EngineerDashboard = () => {
         setSearchError(`No repair found with ID "${query}".`);
       }
     } catch (err) {
-      console.error("Search repair error:", err);
-      const msg =
-        err.response?.data?.message ||
-        (err.response?.status === 404
-          ? `No repair found with ID "${query}".`
-          : "Error searching repair details. Please try again.");
-      setSearchError(msg);
+      if (isUnverifiedEngineerError(err)) {
+        setSearchError(
+          "Your engineer account is pending admin verification. You will be able to look up repairs once approved."
+        );
+      } else {
+        console.error("Search repair error:", err);
+        const msg =
+          err.response?.data?.message ||
+          (err.response?.status === 404
+            ? `No repair found with ID "${query}".`
+            : "Error searching repair details. Please try again.");
+        setSearchError(msg);
+      }
     } finally {
       setIsSearching(false);
     }
@@ -176,6 +196,8 @@ const EngineerDashboard = () => {
           <span>Engineer Workspace</span>
         </span>
       </div>
+
+      {isPendingApproval && <PendingVerificationBanner />}
 
       {/* Error Notice */}
       {error && (

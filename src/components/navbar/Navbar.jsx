@@ -56,7 +56,7 @@ const WavingGhanaFlag = () => (
 
 const countries = [
   { id: "NG", name: "Nigeria", Flag: WavingNigeriaFlag },
-  { id: "GH", name: "Ghana", Flag: WavingGhanaFlag },
+  { id: "GH", name: "Ghana", Flag: WavingGhanaFlag, disabled: true },
 ];
 
 const Navbar = () => {
@@ -78,7 +78,7 @@ const Navbar = () => {
             c.id.toLowerCase() === savedRegion.toLowerCase() ||
             c.name.toLowerCase() === savedRegion.toLowerCase()
         );
-        if (found) {
+        if (found && !found.disabled) {
           setSelectedCountry(found);
         }
       }
@@ -142,6 +142,7 @@ const Navbar = () => {
   };
 
   const handleCountrySelect = (country) => {
+    if (country.disabled) return;
     setSelectedCountry(country);
     setCountryDropdownOpen(false);
     if (hoverTimeoutRef.current) {
@@ -256,13 +257,21 @@ const Navbar = () => {
                     <React.Fragment key={country.id}>
                       <button
                         type="button"
+                        disabled={country.disabled}
+                        aria-disabled={country.disabled || undefined}
                         className={`country-option ${
                           selectedCountry.id === country.id ? "active" : ""
-                        }`}
+                        } ${country.disabled ? "disabled" : ""}`}
                         onClick={() => handleCountrySelect(country)}
                       >
                         <CountryFlag width={26} height={18} />
                         <span>{country.name}</span>
+                        {country.disabled && (
+                          <span className="country-coming-soon">
+                            <span className="coming-soon-dot" aria-hidden="true" />
+                            Coming Soon
+                          </span>
+                        )}
                       </button>
                       {idx < countries.length - 1 && (
                         <div className="country-divider" />
@@ -320,11 +329,21 @@ const Navbar = () => {
                 <button
                   key={country.id}
                   type="button"
-                  className={`drawer-country-btn ${isActive ? "active" : ""}`}
+                  disabled={country.disabled}
+                  aria-disabled={country.disabled || undefined}
+                  className={`drawer-country-btn ${isActive ? "active" : ""} ${
+                    country.disabled ? "disabled" : ""
+                  }`}
                   onClick={() => handleCountrySelect(country)}
                 >
                   <CountryFlag width={24} height={17} />
                   <span>{country.name}</span>
+                  {country.disabled && (
+                    <span className="drawer-country-coming-soon">
+                      <span className="coming-soon-dot" aria-hidden="true" />
+                      Coming Soon
+                    </span>
+                  )}
                 </button>
               );
             })}

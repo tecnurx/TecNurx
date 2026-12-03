@@ -14,6 +14,9 @@ import {
   CreditCard,
 } from "lucide-react";
 import TecNurxLoader from "@/components/TecNurxLoader";
+import PendingVerificationBanner, {
+  isUnverifiedEngineerError,
+} from "../../components/PendingVerificationBanner";
 
 const formatTxnId = (p) => {
   if (p.transactionId) return p.transactionId;
@@ -35,6 +38,7 @@ const getPaymentBadge = (statusRaw) => {
 const PaymentPage = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [isPendingApproval, setIsPendingApproval] = useState(false);
   const [payments, setPayments] = useState([]);
   const [activeFilter, setActiveFilter] = useState("all");
   const [searchTerm, setSearchTerm] = useState("");
@@ -54,8 +58,13 @@ const PaymentPage = () => {
           (Array.isArray(paymentResponse.data) ? paymentResponse.data : []);
         setPayments(Array.isArray(data) ? data : []);
       } catch (err) {
-        console.error("Failed to load payments:", err);
-        setError(err.message || "Failed to load your payments.");
+        if (isUnverifiedEngineerError(err)) {
+          setIsPendingApproval(true);
+          setPayments([]);
+        } else {
+          console.error("Failed to load payments:", err);
+          setError(err.message || "Failed to load your payments.");
+        }
       } finally {
         setLoading(false);
       }
@@ -224,6 +233,8 @@ const PaymentPage = () => {
           />
         </div>
       </div>
+
+      {isPendingApproval && <PendingVerificationBanner />}
 
       {error && (
         <div

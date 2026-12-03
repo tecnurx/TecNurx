@@ -46,19 +46,71 @@ function RepairPaymentContent({ params }) {
   );
   const [paymentReference, setPaymentReference] = useState("");
   const [paymentDate, setPaymentDate] = useState("");
-
-  // Payment gateway name (e.g. Bank78)
-  const paymentGateway = repair?.paymentGateway || "Bank78";
+  const [paymentGateway, setPaymentGateway] = useState("our payment partner");
+  const [verifiedAmount, setVerifiedAmount] = useState(null);
+  const [verifiedPurpose, setVerifiedPurpose] = useState(null);
 
   useEffect(() => {
     const fetchRepair = async () => {
       try {
         setLoading(true);
         if (repairId) {
+          const urlRef =
+            searchParams?.get("reference") || searchParams?.get("trxref");
+          let verifiedData = null;
+          if (urlRef) {
+            setPaymentReference(urlRef);
+            try {
+              const vRes = await repairService.verifyPayment(urlRef);
+              verifiedData = vRes?.data || vRes;
+            } catch {
+              // ignore and let getPaymentStatus check authoritative status
+            }
+          }
+
+          if (verifiedData?.provider) {
+            setPaymentGateway(
+              verifiedData.provider === "paystack"
+                ? "Paystack"
+                : verifiedData.provider === "bank78"
+                ? "Bank 78"
+                : verifiedData.provider
+            );
+          }
+
+          const vStatus = (verifiedData?.paymentStatus || "").toLowerCase();
+          const vOutcome = (verifiedData?.outcome || "").toLowerCase();
+          const vPurpose = (verifiedData?.purpose || "").toLowerCase();
+
+          if (vPurpose) setVerifiedPurpose(vPurpose);
+          if (typeof verifiedData?.amount === "number") {
+            setVerifiedAmount(verifiedData.amount);
+          }
+
+          if (
+            vStatus === "completed" ||
+            vOutcome === "completed" ||
+            vOutcome === "already_resolved"
+          ) {
+            if (vPurpose === "booking_charge") {
+              const isMyOrders =
+                typeof window !== "undefined" &&
+                window.location.pathname.includes("/my-orders/");
+              const confirmedPath = isMyOrders
+                ? `/dashboard/repairs/book/confirmed?repairId=${repairId}&reference=${encodeURIComponent(urlRef || "")}`
+                : `/dashboard/repairs/book/confirmed?repairId=${repairId}&reference=${encodeURIComponent(urlRef || "")}`;
+              router.replace(confirmedPath);
+              return;
+            }
+            setIsPaidSuccess(true);
+          } else if (vStatus === "failed" || vOutcome === "failed") {
+            setIsPaymentFailed(true);
+          }
+
           const [repairRes, quoteRes, statusRes] = await Promise.allSettled([
             repairService.getRepairDetails(repairId),
             repairService.getQuote(repairId),
-            repairService.getPaymentStatus(repairId, "repair_cost"),
+            repairService.getPaymentStatus(repairId, vPurpose || undefined),
           ]);
 
           if (repairRes.status === "fulfilled") {
@@ -67,6 +119,9 @@ function RepairPaymentContent({ params }) {
               repairRes.value?.repair ||
               repairRes.value?.data;
             setRepair(data);
+            if (data?.paymentGateway) {
+              setPaymentGateway(data.paymentGateway);
+            }
             if (
               data?.paymentStatus === "paid" ||
               data?.status === "repair_in_progress" ||
@@ -83,12 +138,32 @@ function RepairPaymentContent({ params }) {
 
           if (statusRes.status === "fulfilled") {
             const sData = statusRes.value?.data || statusRes.value;
+            const sPurpose = (sData?.purpose || "").toLowerCase();
+            if (sPurpose && !vPurpose) setVerifiedPurpose(sPurpose);
+            if (typeof sData?.amount === "number" && verifiedData?.amount == null) {
+              setVerifiedAmount(sData.amount);
+            }
+            if (sData?.provider) {
+              setPaymentGateway(
+                sData.provider === "paystack"
+                  ? "Paystack"
+                  : sData.provider === "bank78"
+                  ? "Bank 78"
+                  : sData.provider
+              );
+            }
             if (sData?.paymentStatus === "completed") {
+              if (sPurpose === "booking_charge" && urlRef) {
+                router.replace(
+                  `/dashboard/repairs/book/confirmed?repairId=${repairId}&reference=${encodeURIComponent(urlRef)}`
+                );
+                return;
+              }
               setIsPaidSuccess(true);
             } else if (sData?.paymentStatus === "failed" || sData?.canRetry) {
               setIsPaymentFailed(true);
             }
-            if (sData?.reference) {
+            if (sData?.reference && !urlRef) {
               setPaymentReference(sData.reference);
             }
           }
@@ -115,10 +190,13 @@ function RepairPaymentContent({ params }) {
     });
     setPaymentDate(formattedDate);
 
-    const ref =
-      repair?.paymentReference ||
-      `TX-${Math.floor(10000000 + Math.random() * 90000000)}`;
-    setPaymentReference(ref);
+    setPaymentReference((prev) => {
+      if (prev) return prev;
+      return (
+        repair?.paymentReference ||
+        `TX-${Math.floor(10000000 + Math.random() * 90000000)}`
+      );
+    });
   }, [repair]);
 
   // Costs calculation (prefer GET /repairs/:id/quote balanceDue & breakdown)
@@ -139,11 +217,14 @@ function RepairPaymentContent({ params }) {
       : 0);
 
   const totalCost =
-    quoteData?.balanceDue ??
-    quoteData?.total ??
-    repair?.quote?.total ??
-    repair?.estimatedCost?.totalCost ??
-    (partsCost + laborCost + (returnDeliveryCost || 0));
+    (verifiedPurpose === "additional_work" || verifiedPurpose === "booking_charge") &&
+    verifiedAmount !== null
+      ? verifiedAmount
+      : quoteData?.balanceDue ??
+        quoteData?.total ??
+        repair?.quote?.total ??
+        repair?.estimatedCost?.totalCost ??
+        (partsCost + laborCost + (returnDeliveryCost || 0));
 
   // Handle proceed to payment
   const handleProceedPayment = async () => {

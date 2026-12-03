@@ -73,6 +73,16 @@ export const repairService = {
     return response.data;
   },
 
+  getRepairTimeline: async (repairId) => {
+    const response = await axios.get(`/repairs/${repairId}/timeline`);
+    return response.data;
+  },
+
+  getRepairTimeline: async (repairId) => {
+    const response = await axios.get(`/repairs/${repairId}/timeline`);
+    return response.data;
+  },
+
   getQuote: async (repairId) => {
     const response = await axios.get(`/repairs/${repairId}/quote`);
     return response.data;

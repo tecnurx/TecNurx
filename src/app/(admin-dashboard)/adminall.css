@@ -349,3 +349,115 @@
     transform: rotate(360deg);
   }
 }
+
+
+/* Admin Repair Tracking Timeline (Matches Customer Progress Card) */
+.timeline-container {
+  display: flex;
+  flex-direction: column;
+}
+
+.timeline-step-row {
+  display: flex;
+  gap: 14px;
+  position: relative;
+  min-height: 46px;
+}
+
+.timeline-step-row:last-child {
+  min-height: auto;
+}
+
+.timeline-step-indicator {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 22px;
+  flex-shrink: 0;
+}
+
+.timeline-circle {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2;
+  box-sizing: border-box;
+}
+
+.timeline-step-row.completed .timeline-circle {
+  background-color: #0f172a;
+  color: #ffffff;
+}
+
+.timeline-step-row.active .timeline-circle {
+  background-color: #ffffff;
+  border: 2.5px solid #ffb800;
+}
+
+.timeline-active-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: #ffb800;
+}
+
+.timeline-step-row.upcoming .timeline-circle {
+  background-color: #ffffff;
+  border: 2px solid #cbd5e1;
+}
+
+.timeline-connecting-line {
+  width: 2px;
+  flex: 1;
+  min-height: 22px;
+  margin: 2px 0;
+}
+
+.timeline-step-row.completed .timeline-connecting-line {
+  background-color: #0f172a;
+}
+
+.timeline-step-row.active .timeline-connecting-line,
+.timeline-step-row.upcoming .timeline-connecting-line {
+  background-color: #e2e8f0;
+}
+
+.timeline-step-content {
+  padding-bottom: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.timeline-step-row:last-child .timeline-step-content {
+  padding-bottom: 0;
+}
+
+.timeline-step-label {
+  font-size: 14px;
+  font-weight: 600;
+  color: #0f172a;
+  margin: 0;
+  text-transform: capitalize;
+}
+
+.timeline-step-row.upcoming .timeline-step-label {
+  color: #94a3b8;
+  font-weight: 500;
+}
+
+.timeline-step-time {
+  font-size: 12px;
+  color: #64748b;
+  margin: 0;
+}
+
+.timeline-step-action-note {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #b45309;
+  margin: 2px 0 0 0;
+}

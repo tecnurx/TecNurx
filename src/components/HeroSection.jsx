@@ -2,11 +2,16 @@
 
 import React, { useState, useEffect } from "react";
 import Image from "next/image";
-import hero from "@/assets/images/hero.png";
 import rate from "@/assets/images/rate.svg";
+import heroGrid from "@/assets/images/hero-grid.png";
+import float1 from "@/assets/images/hero-float-1.png";
+import float2 from "@/assets/images/hero-float-2.png";
+import float3 from "@/assets/images/hero-float-3.png";
+import float4 from "@/assets/images/hero-float-4.png";
+import float5 from "@/assets/images/hero-float-5.png";
+import float6 from "@/assets/images/hero-float-6.png";
 import "@/app/home.css";
 import Link from "next/link";
-import OurPartners from "./OurPartners";
 
 const numberStat = [
   { id: 1, end: 2000, suffix: "+", title: "Successful Repairs" },
@@ -26,21 +31,17 @@ function AnimatedNumber({ end, suffix = "", duration = 1800 }) {
       if (!startTime) startTime = timestamp;
       const elapsed = timestamp - startTime;
       const progress = Math.min(elapsed / duration, 1);
-
-      // Ease out quad for smoother feel
       const eased = 1 - (1 - progress) ** 4;
-
       const current = Math.floor(end * eased);
       setCount(current);
 
       if (progress < 1) {
         animationFrameId = requestAnimationFrame(animate);
       } else {
-        setCount(end); // ensure exact final value
+        setCount(end);
       }
     };
 
-    // Small delay so it starts after component is visible
     const timeout = setTimeout(() => {
       animationFrameId = requestAnimationFrame(animate);
     }, 300);
@@ -60,56 +61,76 @@ function AnimatedNumber({ end, suffix = "", duration = 1800 }) {
 }
 
 const HeroSection = () => {
+  const handleGetStartedClick = (e) => {
+    const el = document.getElementById("GetQuote");
+    if (el) {
+      e.preventDefault();
+      el.scrollIntoView({ behavior: "smooth" });
+      if (window.location.hash !== "#GetQuote") {
+        window.history.pushState(null, "", "#GetQuote");
+      }
+    }
+  };
+
   return (
     <>
-      <main className="hero-section">
-        <div className="hero-content">
-          <div className="hero-texts">
+      <main className="hero-centered-section">
+        <div
+          className="hero-centered-grid"
+          style={{ backgroundImage: `url(${heroGrid.src})` }}
+          aria-hidden="true"
+        />
+
+        <div className="hero-centered-inner">
+          {/* Floating background icons */}
+          <div className="hero-float-icon hero-float-tl" aria-hidden="true">
+            <Image src={float1} alt="" width={64} height={64} />
+          </div>
+          <div className="hero-float-icon hero-float-ml" aria-hidden="true">
+            <Image src={float4} alt="" width={64} height={64} />
+          </div>
+          <div className="hero-float-icon hero-float-bl" aria-hidden="true">
+            <Image src={float3} alt="" width={64} height={64} />
+          </div>
+          <div className="hero-float-icon hero-float-tr" aria-hidden="true">
+            <Image src={float6} alt="" width={64} height={64} />
+          </div>
+          <div className="hero-float-icon hero-float-mr" aria-hidden="true">
+            <Image src={float5} alt="" width={64} height={64} />
+          </div>
+          <div className="hero-float-icon hero-float-br" aria-hidden="true">
+            <Image src={float2} alt="" width={64} height={64} />
+          </div>
+
+          <div className="hero-centered-content">
             <Image
               src={rate}
-              alt="Rating badge"
+              alt="Rated 5 stars"
               priority
-              className="hero-rating-badge"
+              className="hero-centered-badge"
             />
+
             <h1>
               All your device needs, solved with{" "}
-              <span>flexible payment plans</span>
+              <span className="hero-centered-highlight">
+                flexible payment plans
+              </span>
             </h1>
+
             <p>
               Get professional repairs, protection plans, and new devices with
               free pickup and delivery
             </p>
-            <div className="hero-btns">
-              <Link
-                href="/#GetQuote"
-                onClick={(e) => {
-                  const el = document.getElementById("GetQuote");
-                  if (el) {
-                    e.preventDefault();
-                    el.scrollIntoView({ behavior: "smooth" });
-                    if (window.location.hash !== "#GetQuote") {
-                      window.history.pushState(null, "", "#GetQuote");
-                    }
-                  }
-                }}
-              >
-                Book a Repair
-              </Link>
-              <Link href="/dashboard/insurance" className="hero-claim">
-                Claim Insurance
-              </Link>
-            </div>
+
+            <Link
+              href="/#GetQuote"
+              onClick={handleGetStartedClick}
+              className="hero-centered-cta"
+            >
+              Get started
+            </Link>
           </div>
-
-          <OurPartners />
         </div>
-
-        <Image
-          src={hero}
-          alt="Hero illustration – device repair service"
-          className="hero-image"
-          priority
-        />
       </main>
 
       {/* Numbers */}
@@ -125,7 +146,7 @@ const HeroSection = () => {
                 <AnimatedNumber
                   end={stat.end}
                   suffix={stat.suffix}
-                  duration={1800} // 1.8 seconds – feels nice
+                  duration={1800}
                 />
               </h2>
               <h3>{stat.title}</h3>

@@ -4,6 +4,8 @@ import repairMobile from "../assets/images/repair-mobile.png";
 import deviceModels from "../assets/images/device-models.png";
 import sale from "../assets/images/sale.svg";
 import insure from "../assets/images/insure.svg";
+import comingSoonArrow from "../assets/images/coming-soon-btn-arrow.svg";
+import comingSoonArrowDark from "../assets/images/coming-soon-btn-arrow-dark.svg";
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight } from "lucide-react";
@@ -69,9 +71,15 @@ const OurServices = () => {
                 Protect your favorite devices from unexpected damage, theft, or
                 loss. Get peace of mind with our flexible insurance plans
               </p>
-              <Link href="/insurance">
-                <span>Explore plans</span>
-                <ArrowRight size={18} />
+              <Link href="/insurance" className="service-coming-soon-btn">
+                <span>Coming Soon</span>
+                <Image
+                  src={comingSoonArrow}
+                  alt=""
+                  width={45}
+                  height={45}
+                  className="service-coming-soon-arrow"
+                />
               </Link>
             </div>
             <Image src={insure} alt="gadget insurance" className="service-card-art" />
@@ -86,9 +94,15 @@ const OurServices = () => {
                 the latest smartphones, laptops, and smart devices at great
                 prices
               </p>
-              <Link href="/buy-devices">
-                <span>Explore gadgets</span>
-                <ArrowRight size={18} />
+              <Link href="/buy-devices" className="service-coming-soon-btn">
+                <span>Coming Soon</span>
+                <Image
+                  src={comingSoonArrowDark}
+                  alt=""
+                  width={45}
+                  height={45}
+                  className="service-coming-soon-arrow"
+                />
               </Link>
             </div>
             <Image src={sale} alt="gadget sales" className="service-card-art" />

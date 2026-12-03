@@ -1,7 +1,7 @@
 "use client";
 import TecNurxLoader from "@/components/TecNurxLoader";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import {
   Banknote,
   CheckCircle2,
@@ -20,6 +20,9 @@ const AdminOrders = () => {
   const [error, setError] = useState(null);
   const [repairs, setRepairs] = useState([]);
   const [repairStats, setRepairStats] = useState({});
+  const [opsFilter, setOpsFilter] = useState("all"); // "all" | "unassigned" | "awaiting_customer_approval" | "overdue"
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
 
   useEffect(() => {
     const fetchRepairs = async () => {
@@ -42,7 +45,10 @@ const AdminOrders = () => {
         setRepairStats({ ...baseStats, ...engStats });
 
         const data = res.data?.repairs || res.repairs || [];
-        setRepairs(data);
+        const sortedData = [...data].sort(
+          (a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
+        );
+        setRepairs(sortedData);
       } catch (err) {
         console.error("Failed to load repairs:", err);
         setError(err.message || "Failed to load orders. Please try again.");
@@ -53,6 +59,50 @@ const AdminOrders = () => {
 
     fetchRepairs();
   }, []);
+
+  const isOrderOverdue = (r) => {
+    if (r?.isOverdue) return true;
+    const status = (r?.status || "").toLowerCase();
+    if (["completed", "delivered", "cancelled"].includes(status)) return false;
+    const dueRaw = r?.slaDueAt || r?.dueAt || r?.estimatedCompletionTime;
+    if (!dueRaw) return false;
+    const dueTime = new Date(dueRaw).getTime();
+    return !isNaN(dueTime) && dueTime < Date.now();
+  };
+
+  const opsCounts = useMemo(() => {
+    const unassigned = repairs.filter((r) => !r.engineer).length;
+    const awaitingApproval = repairs.filter(
+      (r) => (r.status || "").toLowerCase() === "awaiting_customer_approval"
+    ).length;
+    const overdue = repairs.filter((r) => isOrderOverdue(r)).length;
+    return { unassigned, awaitingApproval, overdue };
+  }, [repairs]);
+
+  const filteredRepairs = useMemo(() => {
+    return repairs.filter((r) => {
+      if (opsFilter === "unassigned" && r.engineer) return false;
+      if (
+        opsFilter === "awaiting_customer_approval" &&
+        (r.status || "").toLowerCase() !== "awaiting_customer_approval"
+      ) {
+        return false;
+      }
+      if (opsFilter === "overdue" && !isOrderOverdue(r)) return false;
+
+      if (dateFrom) {
+        const fromTime = new Date(`${dateFrom}T00:00:00`).getTime();
+        const createdTime = new Date(r.createdAt || 0).getTime();
+        if (!isNaN(fromTime) && createdTime < fromTime) return false;
+      }
+      if (dateTo) {
+        const toTime = new Date(`${dateTo}T23:59:59`).getTime();
+        const createdTime = new Date(r.createdAt || 0).getTime();
+        if (!isNaN(toTime) && createdTime > toTime) return false;
+      }
+      return true;
+    });
+  }, [repairs, opsFilter, dateFrom, dateTo]);
 
   const totalRevenue = repairStats?.totalRevenue || 0;
   const stats = [
@@ -84,12 +134,22 @@ const AdminOrders = () => {
 
   const columns = [
     {
-      header: "Order ID",
-      accessor: "_id",
+      header: "Date",
+      accessor: "createdAt",
+      sortable: true,
+      render: (r) => (
+        <span style={{ color: "#64748b", fontSize: "13px" }}>
+          {r.createdAt ? new Date(r.createdAt).toLocaleDateString() : "—"}
+        </span>
+      ),
+    },
+    {
+      header: "Booking Reference",
+      accessor: (r) => r.bookingReference || r.reference || r._id || "",
       sortable: true,
       render: (r) => (
         <span style={{ fontWeight: "700", color: "#0f172a" }}>
-          #{r._id ? r._id.slice(-8) : "N/A"}
+          {r.bookingReference || r.reference || (r._id ? `#${r._id.slice(-8)}` : "N/A")}
         </span>
       ),
     },
@@ -139,17 +199,33 @@ const AdminOrders = () => {
       },
     },
     {
-      header: "Status",
+      header: "Repair Status",
       accessor: "status",
       sortable: true,
       render: (r) => (
-        <span className={`status-${r.status || "pending"}`} style={{ textTransform: "capitalize" }}>
-          {r.status ? r.status.replace(/_/g, " ") : "Pending"}
-        </span>
+        <div style={{ display: "inline-flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+          <span className={`status-${r.status || "pending"}`} style={{ textTransform: "capitalize" }}>
+            {r.status ? r.status.replace(/_/g, " ") : "Pending"}
+          </span>
+          {isOrderOverdue(r) && (
+            <span
+              style={{
+                background: "#fee2e2",
+                color: "#b91c1c",
+                fontSize: "11px",
+                fontWeight: 700,
+                padding: "2px 7px",
+                borderRadius: "9999px",
+              }}
+            >
+              Overdue
+            </span>
+          )}
+        </div>
       ),
     },
     {
-      header: "Payment",
+      header: "Payment Status",
       accessor: "paymentStatus",
       sortable: true,
       render: (r) => (
@@ -175,16 +251,6 @@ const AdminOrders = () => {
           </span>
         );
       },
-    },
-    {
-      header: "Date",
-      accessor: "createdAt",
-      sortable: true,
-      render: (r) => (
-        <span style={{ color: "#64748b", fontSize: "13px" }}>
-          {r.createdAt ? new Date(r.createdAt).toLocaleDateString() : "—"}
-        </span>
-      ),
     },
     {
       header: "Action",
@@ -218,8 +284,13 @@ const AdminOrders = () => {
       key: "status",
       label: "All Statuses",
       options: [
-        { value: "pending", label: "Pending" },
-        { value: "assigned", label: "Assigned" },
+        { value: "awaiting_booking_payment", label: "Awaiting Booking Payment" },
+        { value: "booked", label: "Booked" },
+        { value: "engineer_assigned", label: "Engineer Assigned" },
+        { value: "quote_provided", label: "Quote Provided" },
+        { value: "quote_accepted", label: "Quote Accepted" },
+        { value: "awaiting_customer_approval", label: "Awaiting Customer Approval" },
+        { value: "awaiting_parts", label: "Awaiting Parts" },
         { value: "in_progress", label: "In Progress" },
         { value: "completed", label: "Completed" },
         { value: "cancelled", label: "Cancelled" },
@@ -290,12 +361,106 @@ const AdminOrders = () => {
         ))}
       </div>
 
+      {/* Operations Quick Filters & Date Range */}
+      <div
+        className="adcard"
+        style={{
+          padding: "14px 18px",
+          marginBottom: "18px",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: "12px",
+          flexWrap: "wrap",
+        }}
+      >
+        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+          {[
+            { key: "all", label: `All (${repairs.length})` },
+            { key: "unassigned", label: `Unassigned (${opsCounts.unassigned})` },
+            {
+              key: "awaiting_customer_approval",
+              label: `Awaiting Approval (${opsCounts.awaitingApproval})`,
+            },
+            { key: "overdue", label: `Overdue (${opsCounts.overdue})` },
+          ].map((pill) => {
+            const active = opsFilter === pill.key;
+            return (
+              <button
+                key={pill.key}
+                type="button"
+                onClick={() => setOpsFilter(pill.key)}
+                style={{
+                  padding: "7px 14px",
+                  borderRadius: "9999px",
+                  fontSize: "12.5px",
+                  fontWeight: 700,
+                  border: active ? "1px solid #0f172a" : "1px solid #cbd5e1",
+                  background: active ? "#0f172a" : "#ffffff",
+                  color: active ? "#ffffff" : "#334155",
+                  cursor: "pointer",
+                }}
+              >
+                {pill.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+          <input
+            type="date"
+            aria-label="From date"
+            value={dateFrom}
+            onChange={(e) => setDateFrom(e.target.value)}
+            style={{
+              padding: "6px 10px",
+              borderRadius: "8px",
+              border: "1px solid #cbd5e1",
+              fontSize: "12.5px",
+            }}
+          />
+          <span style={{ fontSize: "12px", color: "#64748b" }}>to</span>
+          <input
+            type="date"
+            aria-label="To date"
+            value={dateTo}
+            onChange={(e) => setDateTo(e.target.value)}
+            style={{
+              padding: "6px 10px",
+              borderRadius: "8px",
+              border: "1px solid #cbd5e1",
+              fontSize: "12.5px",
+            }}
+          />
+          {(dateFrom || dateTo) && (
+            <button
+              type="button"
+              onClick={() => {
+                setDateFrom("");
+                setDateTo("");
+              }}
+              style={{
+                padding: "6px 10px",
+                borderRadius: "8px",
+                border: "1px solid #cbd5e1",
+                background: "#f8fafc",
+                fontSize: "12px",
+                cursor: "pointer",
+              }}
+            >
+              Clear
+            </button>
+          )}
+        </div>
+      </div>
+
       {/* Responsive Orders Table */}
       <AdminTable
-        title={`All Repair Orders (${repairs.length})`}
+        title={`All Repair Orders (${filteredRepairs.length})`}
         subtitle="Search, filter, and inspect gadget repair orders across the platform"
         columns={columns}
-        data={repairs}
+        data={filteredRepairs}
         filters={tableFilters}
         searchPlaceholder="Search order ID, customer, device, issue..."
         initialPageSize={10}

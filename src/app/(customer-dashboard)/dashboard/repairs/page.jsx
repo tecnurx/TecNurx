@@ -244,7 +244,8 @@ const MyOrders = () => {
     return text || "Screen replacement";
   };
 
-  const formatRepairId = (id) => {
+  const formatRepairId = (id, bookingReference) => {
+    if (bookingReference) return bookingReference;
     if (!id) return "TNX-01";
     const cleanId = String(id);
     if (cleanId.length > 8) return cleanId.slice(-8).toUpperCase();
@@ -706,7 +707,7 @@ const MyOrders = () => {
                             {formatDeviceName(activeRepair.device)}
                           </h2>
                           <p className="active-repair-sub">
-                            {formatIssue(activeRepair.issueDescription, activeRepair.issueCategory)} · Repair #{formatRepairId(rId)}
+                            {formatIssue(activeRepair.issueDescription, activeRepair.issueCategory)} · Repair #{formatRepairId(rId, activeRepair.bookingReference)}
                           </p>
                         </div>
 

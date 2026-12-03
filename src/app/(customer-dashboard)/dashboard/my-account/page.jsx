@@ -12,6 +12,8 @@ import {
   Loader2,
   Check,
   Camera,
+  Pencil,
+  Trash2,
 } from "lucide-react";
 import { authService } from "../../../../../services/auth";
 import { addressService } from "../../../../../services/address";
@@ -27,6 +29,7 @@ export default function AccountPage() {
   const [showEditProfileModal, setShowEditProfileModal] = useState(false);
   const [showChangePasswordModal, setShowChangePasswordModal] = useState(false);
   const [showAddAddressModal, setShowAddAddressModal] = useState(false);
+  const [editingAddressId, setEditingAddressId] = useState(null);
 
   // Profile Form State
   const [profileFormData, setProfileFormData] = useState({
@@ -208,7 +211,24 @@ export default function AccountPage() {
     }
   };
 
-  // Create Address
+  const openEditAddressModal = (addr) => {
+    setAddressError("");
+    setAddressSuccess("");
+    setEditingAddressId(addr._id || addr.id || null);
+    setAddressForm({
+      type: addr.type || "dropoff",
+      label: addr.label || "",
+      streetAddress: addr.streetAddress || "",
+      city: addr.city || "",
+      state: addr.state || "",
+      postalCode: addr.postalCode || "",
+      country: addr.country || "Nigeria",
+      isDefault: Boolean(addr.isDefault),
+    });
+    setShowAddAddressModal(true);
+  };
+
+  // Create or Update Address
   const handleAddressSubmit = async (e) => {
     e.preventDefault();
     setAddressError("");
@@ -226,7 +246,7 @@ export default function AccountPage() {
 
     setSavingAddress(true);
     try {
-      await addressService.createAddress({
+      const payload = {
         type: addressForm.type || "dropoff",
         label: addressForm.label.trim(),
         streetAddress: addressForm.streetAddress.trim(),
@@ -235,10 +255,21 @@ export default function AccountPage() {
         postalCode: addressForm.postalCode?.trim() || "",
         country: addressForm.country || "Nigeria",
         isDefault: Boolean(addressForm.isDefault),
-      });
+      };
+
+      if (editingAddressId) {
+        await addressService.updateAddress(editingAddressId, payload);
+      } else {
+        await addressService.createAddress(payload);
+      }
 
       await fetchAddresses();
-      setAddressSuccess("Address added successfully!");
+      setAddressSuccess(
+        editingAddressId
+          ? "Address updated successfully!"
+          : "Address added successfully!"
+      );
+      setEditingAddressId(null);
       setAddressForm({
         type: "dropoff",
         label: "",
@@ -257,6 +288,17 @@ export default function AccountPage() {
       setAddressError(err.response?.data?.message || "Failed to save address");
     } finally {
       setSavingAddress(false);
+    }
+  };
+
+  const handleDeleteAddress = async (addrId) => {
+    if (!addrId) return;
+    try {
+      await addressService.deleteAddress(addrId);
+      setAddresses((prev) => prev.filter((a) => (a._id || a.id) !== addrId));
+      toast.success("Address removed");
+    } catch (err) {
+      toast.error(err?.response?.data?.message || "Failed to remove address");
     }
   };
 
@@ -445,15 +487,55 @@ export default function AccountPage() {
                           <p>{displayCity}</p>
                         </div>
                       </div>
-                      {serviceable ? (
-                        <span className="pill-serviceable">
-                          <span className="dot">•</span> Serviceable
-                        </span>
-                      ) : (
-                        <span className="pill-outside-coverage">
-                          <span className="dot">•</span> Outside current coverage
-                        </span>
-                      )}
+                      <div style={{ display: "flex", alignItems: "center", gap: "8px", flexShrink: 0 }}>
+                        {serviceable ? (
+                          <span className="pill-serviceable">
+                            <span className="dot">•</span> Serviceable
+                          </span>
+                        ) : (
+                          <span className="pill-outside-coverage">
+                            <span className="dot">•</span> Outside current coverage
+                          </span>
+                        )}
+                        {(addr._id || addr.id) && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => openEditAddressModal(addr)}
+                              title="Edit address"
+                              style={{
+                                background: "none",
+                                border: "1px solid #e2e8f0",
+                                borderRadius: "8px",
+                                padding: "6px",
+                                color: "#475569",
+                                cursor: "pointer",
+                                display: "inline-flex",
+                                alignItems: "center",
+                              }}
+                            >
+                              <Pencil size={14} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteAddress(addr._id || addr.id)}
+                              title="Delete address"
+                              style={{
+                                background: "none",
+                                border: "1px solid #fee2e2",
+                                borderRadius: "8px",
+                                padding: "6px",
+                                color: "#dc2626",
+                                cursor: "pointer",
+                                display: "inline-flex",
+                                alignItems: "center",
+                              }}
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </>
+                        )}
+                      </div>
                     </div>
                   );
                 })
@@ -478,6 +560,17 @@ export default function AccountPage() {
               onClick={() => {
                 setAddressError("");
                 setAddressSuccess("");
+                setEditingAddressId(null);
+                setAddressForm({
+                  type: "dropoff",
+                  label: "",
+                  streetAddress: "",
+                  city: "",
+                  state: "",
+                  postalCode: "",
+                  country: "Nigeria",
+                  isDefault: false,
+                });
                 setShowAddAddressModal(true);
               }}
             >
@@ -800,7 +893,7 @@ export default function AccountPage() {
           <div className="account-modal-card" onClick={(e) => e.stopPropagation()}>
             <div className="account-modal-header">
               <div>
-                <h2>Add new address</h2>
+                <h2>{editingAddressId ? "Edit address" : "Add new address"}</h2>
                 <p>We will check coverage when arranging device pickups</p>
               </div>
               <button

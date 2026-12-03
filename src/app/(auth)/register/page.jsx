@@ -2,26 +2,56 @@
 "use client";
 
 import logo from "@/assets/images/logo.png";
-import step1 from "@/assets/images/step1.svg";
-import step2 from "@/assets/images/step2.svg";
-import step3 from "@/assets/images/step3.svg";
 import useImg from "@/assets/images/use.svg";
 import partImg from "@/assets/images/part.svg";
-import pstep2 from "@/assets/images/pstep2.svg";
-import pstep3 from "@/assets/images/pstep3.svg";
-import pstep4 from "@/assets/images/pstep4.svg";
 
 import Image from "next/image";
 import Link from "next/link";
-import { Eye, EyeOff, Check } from "lucide-react";
+import { Eye, EyeOff, Check, CheckCircle2 } from "lucide-react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "@/components/CustomToast";
 import "./register.css";
 import { authService } from "./../../../../services/auth";
 import { validatePassword, getPasswordRequirements } from "@/lib/passwordValidation";
-import SelectGadgets from "@/components/SelectGadgets";
-import DayMonthPicker from "./DayMonthPicker";
+
+const INDUSTRIES = [
+  "Technology & SaaS",
+  "Finance & Banking",
+  "Healthcare",
+  "Education",
+  "Retail & E-commerce",
+  "Logistics & Supply Chain",
+  "Manufacturing",
+  "Media & Telecoms",
+  "Professional Services",
+  "Government & Public Sector",
+  "Other",
+];
+
+const NIGERIA_STATES = [
+  "Abia", "Adamawa", "Akwa Ibom", "Anambra", "Bauchi", "Bayelsa", "Benue",
+  "Borno", "Cross River", "Delta", "Ebonyi", "Edo", "Ekiti", "Enugu", "FCT - Abuja",
+  "Gombe", "Imo", "Jigawa", "Kaduna", "Kano", "Katsina", "Kebbi", "Kogi",
+  "Kwara", "Lagos", "Nasarawa", "Niger", "Ogun", "Ondo", "Osun", "Oyo",
+  "Plateau", "Rivers", "Sokoto", "Taraba", "Yobe", "Zamfara",
+];
+
+const DEVICE_COUNT_OPTIONS = [
+  { value: "1-10", label: "1–10 devices" },
+  { value: "11-50", label: "11–50 devices" },
+  { value: "51-100", label: "51–100 devices" },
+  { value: "101-250", label: "101–250 devices" },
+  { value: "251-500", label: "251–500 devices" },
+  { value: "501+", label: "501+ devices" },
+  { value: "unsure", label: "Unsure" },
+];
+
+const SERVICE_OPTIONS = [
+  { value: "repairs_maintenance", label: "Repairs & Maintenance" },
+  { value: "insurance_protection", label: "Insurance & Protection" },
+  { value: "flexible_payments", label: "Flexible Payments" },
+];
 
 export default function MultiStepRegister() {
   const router = useRouter();
@@ -32,33 +62,32 @@ export default function MultiStepRegister() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [selectedGadgets, setSelectedGadgets] = useState([]);
+  const [demoSubmitted, setDemoSubmitted] = useState(false);
 
-  // Unified form data for BOTH flows
+  // Form data for Individual Signup & Business Demo
   const [formData, setFormData] = useState({
     // User fields
     fname: "",
     lname: "",
     email: "",
     phoneNumber: "",
-    dateOfBirth: "",
-    gender: "",
     password: "",
     passwordConfirm: "",
 
-    // Partner fields
-    coName: "",
+    // Business Demo fields
+    companyName: "",
     industry: "",
     state: "",
-    lga: "",
-    address: "",
-    designation: "",
-    partnerEmail: "",
-    partnerPhone: "",
-    gadgetTypes: [],
-    monthlyQuantity: "",
-    servicePlan: "",
-    comments: "",
+    deviceCount: "",
+    website: "",
+    servicesOfInterest: [],
+    contactName: "",
+    jobTitle: "",
+    workEmail: "",
+    phone: "",
+
+    // Individual signup region
+    country: "NG",
 
     // Shared
     photo: "default.jpg",
@@ -71,9 +100,58 @@ export default function MultiStepRegister() {
     });
   };
 
+  const handleServiceToggle = (serviceValue) => {
+    setFormData((prev) => {
+      const exists = prev.servicesOfInterest.includes(serviceValue);
+      return {
+        ...prev,
+        servicesOfInterest: exists
+          ? prev.servicesOfInterest.filter((s) => s !== serviceValue)
+          : [...prev.servicesOfInterest, serviceValue],
+      };
+    });
+  };
+
+  const handleDemoSubmit = async (e) => {
+    e.preventDefault();
+    if (loading) return;
+
+    if (formData.servicesOfInterest.length === 0) {
+      toast.error("Please select at least one service of interest.");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const payload = {
+        companyName: formData.companyName.trim(),
+        industry: formData.industry,
+        state: formData.state,
+        deviceCount: formData.deviceCount,
+        website: formData.website.trim() || undefined,
+        servicesOfInterest: formData.servicesOfInterest,
+        contactName: formData.contactName.trim(),
+        jobTitle: formData.jobTitle.trim(),
+        workEmail: formData.workEmail.trim(),
+        phone: formData.phone.trim(),
+      };
+
+      await authService.scheduleDemo(payload);
+      toast.success("Demo request submitted!");
+      setDemoSubmitted(true);
+    } catch (err) {
+      console.error("Demo request error:", err);
+      toast.error(
+        err.response?.data?.message ||
+          "Could not submit demo request. Please try again."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const nextStep = () => {
-    const maxSteps = role === "user" ? 3 : 4;
-    if (step < maxSteps) setStep(step + 1);
+    if (step < 2) setStep(step + 1);
   };
 
   const prevStep = () => {
@@ -107,16 +185,21 @@ export default function MultiStepRegister() {
       };
 
       if (role === "user") {
+        if (formData.country === "GH") {
+          toast.error("TecNurx is not yet available in your region (Ghana).");
+          setLoading(false);
+          return;
+        }
         payload = {
           ...payload,
           fname: formData.fname.trim(),
           lname: formData.lname.trim(),
           email: formData.email.trim(),
           phoneNumber: formData.phoneNumber,
-          dateOfBirth: formData.dateOfBirth,
-          gender: formData.gender.toLowerCase(),
           password: formData.password,
           passwordConfirm: formData.passwordConfirm,
+          country: formData.country || "NG",
+          region: formData.country || "NG",
           role: "user",
         };
 
@@ -175,13 +258,12 @@ export default function MultiStepRegister() {
 
   return (
     <div className="register-wrap">
-      {/* STEP 1 – Role Selection */}
+      {/* STEP 1 – Welcome / Account Type Selection */}
       {step === 1 && (
         <div className="steps">
           <Link href="/">
             <Image src={logo} alt="logo" width={120} />
           </Link>
-          <Image src={step1} alt="step 1" className="my-6-img" />
 
           <div className="regcard">
             <div className="welcome">
@@ -193,52 +275,52 @@ export default function MultiStepRegister() {
             <div className="user-partner">
               <button
                 type="button"
-                onClick={() => setRole("user")}
+                onClick={() => {
+                  setRole("user");
+                  setStep(2);
+                }}
                 className={role === "user" ? "activeselect" : ""}
               >
                 <Image src={useImg} alt="user" />
                 <h3>Individual</h3>
-                <p>Repair and protect your devices</p>
+                <p>Create Account</p>
               </button>
 
               <button
                 type="button"
-                onClick={() => setRole("partner")}
+                onClick={() => {
+                  setRole("partner");
+                  setStep(2);
+                }}
                 className={role === "partner" ? "activeselect" : ""}
               >
                 <Image src={partImg} alt="partner" />
                 <h3>Business</h3>
-                <p>Join as a business</p>
-              </button>
-            </div>
-
-            <div className="btns">
-              <button type="button">Cancel</button>
-              <button type="button" onClick={nextStep}>
-                Proceed
+                <p>Schedule a Demo</p>
               </button>
             </div>
 
             <div className="alr-login">
-              Already have an account? <Link href="/login">Login</Link>
+              Already have an account? <Link href="/login">Sign In</Link>
             </div>
           </div>
         </div>
       )}
-      {/* USER FLOW */}
+      {/* USER FLOW — Single Consolidated Signup Form */}
       {role === "user" && step === 2 && (
         <div className="steps">
-          <Image src={logo} alt="logo" width={120} />
-          <Image src={step2} alt="step 2" className="my-6-img" />
+          <Link href="/">
+            <Image src={logo} alt="logo" width={120} />
+          </Link>
           <div className="regcard">
             <div className="welcome">
               <h1>
-                Let’s <span>set up</span> your account
+                Create your <span>account</span>
               </h1>
-              <p>You can always modify later</p>
+              <p>Enter your details to get started</p>
             </div>
 
-            <form className="form space-y-4">
+            <form onSubmit={handleSubmit} className="form space-y-4">
               <div className="two-form-group">
                 <div className="form-group">
                   <label>First Name</label>
@@ -288,56 +370,32 @@ export default function MultiStepRegister() {
                 />
               </div>
 
-              <div className="two-form-group">
-                <div className="form-group">
-                  <label>Birth Day</label>
-                  <DayMonthPicker
-                    name="dateOfBirth"
-                    value={formData.dateOfBirth}
-                    onChange={handleChange}
-                    required
-                  />
-                </div>
-                <div className="form-group">
-                  <label>Gender</label>
-                  <select
-                    name="gender"
-                    value={formData.gender}
-                    onChange={handleChange}
-                    required
+              <div className="form-group">
+                <label htmlFor="reg-country">Country / Region</label>
+                <select
+                  id="reg-country"
+                  name="country"
+                  value={formData.country}
+                  onChange={handleChange}
+                >
+                  <option value="NG">Nigeria (NG)</option>
+                  <option value="GH">Ghana (GH · Coming Soon)</option>
+                </select>
+                {formData.country === "GH" && (
+                  <p
+                    style={{
+                      margin: "6px 0 0",
+                      fontSize: "12.5px",
+                      color: "#b45309",
+                      fontWeight: 600,
+                    }}
                   >
-                    <option value="">Select</option>
-                    <option value="male">Male</option>
-                    <option value="female">Female</option>
-                  </select>
-                </div>
+                    TecNurx is not yet available in your region. Registrations are
+                    currently open for Nigeria only.
+                  </p>
+                )}
               </div>
-            </form>
 
-            <div className="btns">
-              <button type="button" onClick={prevStep}>
-                Back
-              </button>
-              <button type="button" onClick={nextStep}>
-                Proceed
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-      {role === "user" && step === 3 && (
-        <div className="steps">
-          <Image src={logo} alt="logo" width={120} />
-          <Image src={step3} alt="step 3" className="my-6-img" />
-          <div className="regcard">
-            <div className="welcome">
-              <h1>
-                Protect your <span>account</span>
-              </h1>
-              <p>Create a strong password</p>
-            </div>
-
-            <form onSubmit={handleSubmit} className="form space-y-4">
               <div className="form-group relative">
                 <label>Create Password</label>
                 <input
@@ -434,11 +492,11 @@ export default function MultiStepRegister() {
 
               <p className="crt-p text-center text-sm">
                 By creating an account you agree to our <br />
-                <Link href="terms-conditions" target="_blank">
+                <Link href="/terms-conditions" target="_blank">
                   Terms of Service
                 </Link>{" "}
                 and{" "}
-                <Link href="privacy-policy" target="_blank">
+                <Link href="/privacy-policy" target="_blank">
                   Privacy Policy
                 </Link>
               </p>
@@ -459,262 +517,230 @@ export default function MultiStepRegister() {
           </div>
         </div>
       )}
-      {/* PARTNER FLOW */}
-
+      {/* BUSINESS FLOW — Schedule a Demo */}
       {role === "partner" && step === 2 && (
         <div className="steps">
-          <Image src={logo} alt="logo" width={120} />
-          <Image src={pstep2} alt="logo" />
-          <div className="regcard">
-            <div className="welcome">
-              <h1>
-                Become a <span> partner</span>
-              </h1>
-              <p>Let’s get to know you</p>
-            </div>
-
-            <div className="form">
-              <div className="form-group">
-                <label htmlFor="">Company Name</label>
-
-                <input type="text" placeholder="Enter company name" />
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="">Industry</label>
-
-                <select name="" id="">
-                  <option value="">Select Industry</option>
-                </select>
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="">Business Address</label>
-
-                <select name="" id="">
-                  <option value="">Select State</option>
-                </select>
-
-                <select name="" id="">
-                  <option value="">Select LGA</option>
-                </select>
-
-                <input type="text" placeholder="Enter address" />
-              </div>
-            </div>
-
-            <div className="btns">
-              <button onClick={prevStep}>Back</button>
-              <button onClick={nextStep}>Proceed</button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {role === "partner" && step === 3 && (
-        <div className="steps">
-          <Image src={logo} alt="logo" width={120} />
-
-          <Image src={pstep3} alt="logo" />
+          <Link href="/">
+            <Image src={logo} alt="logo" width={120} />
+          </Link>
 
           <div className="regcard">
-            <div className="welcome">
-              <h1>
-                Become a <span> partner</span>
-              </h1>
-              <p>Let’s get to know you</p>
-            </div>
-
-            <div className="form">
-              <div className="two-form-group">
-                <div className="form-group">
-                  <label htmlFor="">Name</label>
-
-                  <input type="text" placeholder="First name" />
+            {demoSubmitted ? (
+              <div className="demo-confirmation">
+                <div className="demo-confirmation-icon">
+                  <CheckCircle2 size={36} color="#16a34a" />
                 </div>
-
-                <div className="form-group">
-                  <label htmlFor="" style={{ color: "white" }}>
-                    Last Name
-                  </label>
-
-                  <input type="text" placeholder="Last name" />
+                <h1>
+                  Demo request <span>received</span>
+                </h1>
+                <p>
+                  Thank you, <strong>{formData.contactName}</strong>. We have
+                  received your request for{" "}
+                  <strong>{formData.companyName}</strong>. Our team will reach
+                  out to <strong>{formData.workEmail}</strong> to arrange a
+                  demo.
+                </p>
+                <div className="btns">
+                  <Link href="/" className="demo-home-btn">
+                    Back to Home
+                  </Link>
                 </div>
               </div>
+            ) : (
+              <>
+                <div className="welcome">
+                  <h1>
+                    Schedule a <span>Demo</span>
+                  </h1>
+                  <p>
+                    Tell us about your business and our team will reach out to
+                    arrange a walkthrough
+                  </p>
+                </div>
 
-              <div className="form-group">
-                <label htmlFor="">Designation</label>
+                <form onSubmit={handleDemoSubmit} className="form">
+                  <div className="form-group">
+                    <label htmlFor="demo-company">Company Name</label>
+                    <input
+                      id="demo-company"
+                      type="text"
+                      name="companyName"
+                      value={formData.companyName}
+                      onChange={handleChange}
+                      placeholder="Acme Corp"
+                      required
+                    />
+                  </div>
 
-                <input type="email" placeholder="Enter designation" />
-              </div>
+                  <div className="two-form-group">
+                    <div className="form-group">
+                      <label htmlFor="demo-industry">Industry</label>
+                      <select
+                        id="demo-industry"
+                        name="industry"
+                        value={formData.industry}
+                        onChange={handleChange}
+                        required
+                      >
+                        <option value="">Select industry</option>
+                        {INDUSTRIES.map((ind) => (
+                          <option key={ind} value={ind}>
+                            {ind}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
 
-              <div className="form-group">
-                <label htmlFor="">E-mail Address</label>
-
-                <input type="email" placeholder="Enter email address" />
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="">Phone Number</label>
-
-                <input type="number" placeholder="Enter phone number" />
-              </div>
-              <div className="form-group relative">
-                <label>Create Password</label>
-                <input
-                  type={showPassword ? "text" : "password"}
-                  name="password"
-                  value={formData.password}
-                  onChange={handleChange}
-                  placeholder="••••••••"
-                  required
-                />
-                <span
-                  className="eye"
-                  onClick={() => setShowPassword(!showPassword)}
-                >
-                  {showPassword ? <Eye size={20} /> : <EyeOff size={20} />}
-                </span>
-                {formData.password && (
-                  <div
-                    style={{
-                      background: "#f9fafb",
-                      border: "1px solid #e5e7eb",
-                      borderRadius: "8px",
-                      padding: "10px 12px",
-                      marginTop: "8px",
-                      fontSize: "12px",
-                    }}
-                  >
-                    <p style={{ fontWeight: 600, color: "#374151", marginBottom: "6px" }}>
-                      Password must contain:
-                    </p>
-                    <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: "4px" }}>
-                      {getPasswordRequirements(formData.password).map((req, idx) => (
-                        <div
-                          key={idx}
-                          style={{
-                            display: "flex",
-                            alignItems: "center",
-                            gap: "6px",
-                            color: req.met ? "#16a34a" : "#6b7280",
-                            transition: "color 0.2s ease",
-                          }}
-                        >
-                          {req.met ? (
-                            <Check size={14} color="#16a34a" strokeWidth={3} />
-                          ) : (
-                            <span
-                              style={{
-                                width: "6px",
-                                height: "6px",
-                                borderRadius: "50%",
-                                backgroundColor: "#9ca3af",
-                                display: "inline-block",
-                                marginLeft: "4px",
-                                marginRight: "4px",
-                              }}
-                            />
-                          )}
-                          <span>{req.label}</span>
-                        </div>
-                      ))}
+                    <div className="form-group">
+                      <label htmlFor="demo-state">State</label>
+                      <select
+                        id="demo-state"
+                        name="state"
+                        value={formData.state}
+                        onChange={handleChange}
+                        required
+                      >
+                        <option value="">Select state</option>
+                        {NIGERIA_STATES.map((st) => (
+                          <option key={st} value={st}>
+                            {st}
+                          </option>
+                        ))}
+                      </select>
                     </div>
                   </div>
-                )}
-              </div>
 
-              <div className="form-group relative">
-                <label>Confirm Password</label>
-                <input
-                  type={showConfirmPassword ? "text" : "password"}
-                  name="passwordConfirm"
-                  value={formData.passwordConfirm}
-                  onChange={handleChange}
-                  placeholder="••••••••"
-                  required
-                />
-                <span
-                  className="eye"
-                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                >
-                  {showConfirmPassword ? (
-                    <Eye size={20} />
-                  ) : (
-                    <EyeOff size={20} />
-                  )}
-                </span>
-                {formData.password &&
-                  formData.passwordConfirm &&
-                  formData.password !== formData.passwordConfirm && (
-                    <small style={{ color: "#dc2626", fontSize: "12px", marginTop: "4px", display: "block" }}>
-                      Passwords do not match
-                    </small>
-                  )}
-              </div>
-            </div>
+                  <div className="two-form-group">
+                    <div className="form-group">
+                      <label htmlFor="demo-devices">Device Count</label>
+                      <select
+                        id="demo-devices"
+                        name="deviceCount"
+                        value={formData.deviceCount}
+                        onChange={handleChange}
+                        required
+                      >
+                        <option value="">Select device count</option>
+                        {DEVICE_COUNT_OPTIONS.map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
 
-            <div className="btns">
-              <button onClick={prevStep}>Back</button>
-              <button onClick={nextStep}>Proceed</button>
-            </div>
-          </div>
-        </div>
-      )}
+                    <div className="form-group">
+                      <label htmlFor="demo-website">Website (Optional)</label>
+                      <input
+                        id="demo-website"
+                        type="url"
+                        name="website"
+                        value={formData.website}
+                        onChange={handleChange}
+                        placeholder="https://company.com"
+                      />
+                    </div>
+                  </div>
 
-      {role === "partner" && step === 4 && (
-        <div className="steps">
-          <Image src={logo} alt="logo" width={120} />
+                  <div className="form-group">
+                    <label>Services of Interest</label>
+                    <div className="demo-services-list">
+                      {SERVICE_OPTIONS.map((service) => {
+                        const checked = formData.servicesOfInterest.includes(
+                          service.value
+                        );
+                        return (
+                          <label
+                            key={service.value}
+                            className={`demo-service-option ${
+                              checked ? "selected" : ""
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() =>
+                                handleServiceToggle(service.value)
+                              }
+                            />
+                            <span>{service.label}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
 
-          <Image src={pstep4} alt="logo" />
+                  <div className="two-form-group">
+                    <div className="form-group">
+                      <label htmlFor="demo-contact">Contact Name</label>
+                      <input
+                        id="demo-contact"
+                        type="text"
+                        name="contactName"
+                        value={formData.contactName}
+                        onChange={handleChange}
+                        placeholder="Jane Doe"
+                        required
+                      />
+                    </div>
 
-          <div className="regcard">
-            <div className="welcome">
-              <h1>
-                Become a <span> partner</span>
-              </h1>
-              <p>What would you be working on?</p>
-            </div>
+                    <div className="form-group">
+                      <label htmlFor="demo-title">Job Title</label>
+                      <input
+                        id="demo-title"
+                        type="text"
+                        name="jobTitle"
+                        value={formData.jobTitle}
+                        onChange={handleChange}
+                        placeholder="IT Operations Manager"
+                        required
+                      />
+                    </div>
+                  </div>
 
-            <div className="form">
-              {/* GADGETS OPTION */}
+                  <div className="two-form-group">
+                    <div className="form-group">
+                      <label htmlFor="demo-email">Work Email</label>
+                      <input
+                        id="demo-email"
+                        type="email"
+                        name="workEmail"
+                        value={formData.workEmail}
+                        onChange={handleChange}
+                        placeholder="jane@company.com"
+                        required
+                      />
+                    </div>
 
-              <div className="form-group">
-                <label htmlFor="">Type of Gadget</label>
-                <p>Select all that apply</p>
+                    <div className="form-group">
+                      <label htmlFor="demo-phone">Phone Number</label>
+                      <input
+                        id="demo-phone"
+                        type="tel"
+                        name="phone"
+                        value={formData.phone}
+                        onChange={handleChange}
+                        placeholder="08012345678"
+                        required
+                      />
+                    </div>
+                  </div>
 
-                <SelectGadgets
-                  selectedOptions={selectedGadgets}
-                  setSelectedOptions={setSelectedGadgets}
-                />
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="">Quantity</label>
-
-                <input
-                  type="number"
-                  placeholder="How many gadgets will be attended to monthly?"
-                />
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="">Service Plan</label>
-
-                <input type="text" placeholder="Select preferred plan" />
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="">Additional Requirements or Comments</label>
-
-                <textarea placeholder="Enter here" />
-              </div>
-            </div>
-
-            <div className="btns">
-              <button onClick={prevStep}>Back</button>
-              <button>Submit Information</button>
-            </div>
+                  <div className="btns">
+                    <button type="button" onClick={prevStep}>
+                      Back
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={loading}
+                      className={`submit-btn ${loading ? "submit-disable" : ""}`}
+                    >
+                      {loading ? "Submitting..." : "Schedule a Demo"}
+                    </button>
+                  </div>
+                </form>
+              </>
+            )}
           </div>
         </div>
       )}

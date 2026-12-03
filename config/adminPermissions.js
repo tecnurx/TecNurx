@@ -30,6 +30,7 @@ export const ROUTE_PERMISSIONS = {
   "/admin-dashboard/users": [
     "users:read",
     "users:manage",
+    "devices:manage",
   ],
   "/admin-dashboard/logistics": [
     "logistics:manage",
@@ -47,7 +48,28 @@ export const ROUTE_PERMISSIONS = {
     "support:manage",
     "support:read",
   ],
-  "/admin-dashboard/fees": ["fees:manage"],
+  "/admin-dashboard/business-enquiries": [
+    "business_enquiries:read",
+    "business_enquiries:manage",
+    "enquiries:read",
+    "enquiries:manage",
+    "support:manage",
+    "users:read",
+  ],
+  "/admin-dashboard/waitlist": [
+    "waitlist:read",
+    "waitlist:manage",
+    "users:read",
+    "users:manage",
+    "support:manage",
+  ],
+  "/admin-dashboard/fees": ["fees:manage", "fees:read"],
+  "/admin-dashboard/requisitions": [
+    "requisitions:read",
+    "requisitions:manage",
+    "requisitions:write",
+    "requisitions:approve",
+  ],
 };
 
 /**

@@ -86,4 +86,36 @@ export const engService = {
     return response.data;
   },
 
+  acceptRepair: async (repairId) => {
+    const response = await axios.post(`/engineer/repairs/${repairId}/accept`);
+    return response.data;
+  },
+
+  declineRepair: async (repairId, { reason, note }) => {
+    const response = await axios.post(`/engineer/repairs/${repairId}/decline`, {
+      reason,
+      ...(note ? { note } : {}),
+    });
+    return response.data;
+  },
+
+  submitDiagnosticReport: async (repairId, payload) => {
+    const isFormData = typeof FormData !== "undefined" && payload instanceof FormData;
+    const response = await axios.post(
+      `/engineer/repairs/${repairId}/diagnostic-report`,
+      payload,
+      isFormData
+        ? { headers: { "Content-Type": "multipart/form-data" } }
+        : undefined
+    );
+    return response.data;
+  },
+
+  updateMilestone: async (repairId, milestone) => {
+    const response = await axios.patch(
+      `/engineer/repairs/${repairId}/milestone`,
+      { milestone }
+    );
+    return response.data;
+  },
 };

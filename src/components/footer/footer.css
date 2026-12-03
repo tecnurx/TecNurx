@@ -322,6 +322,17 @@ footer {
   margin-top: 3px;
 }
 
+.addy-block p a {
+  color: inherit;
+  text-decoration: none;
+  transition: opacity 0.15s ease;
+}
+
+.addy-block p a:hover {
+  opacity: 0.8;
+  text-decoration: underline;
+}
+
 /* Social Row (Positioned below the 3 content columns) */
 .social-wrap {
   display: grid;

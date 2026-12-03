@@ -34,6 +34,18 @@ export const deviceService = {
     return response.data;
   },
 
+  getRemovalEligibility: async (deviceId) => {
+    const response = await axios.get(`/devices/${deviceId}/removal-eligibility`);
+    return response.data;
+  },
+
+  requestDeviceRemoval: async (deviceId, reason) => {
+    const response = await axios.post(`/devices/${deviceId}/removal-request`, {
+      ...(reason ? { reason } : {}),
+    });
+    return response.data;
+  },
+
   getDeviceRepairHistory: async ({ deviceId }) => {
     const response = await axios.get(`/devices/${deviceId}/repairs-history`);
     return response.data;

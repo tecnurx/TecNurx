@@ -56,6 +56,7 @@ const Payments = () => {
   const [discardingDraftId, setDiscardingDraftId] = useState(null);
   const [verifyingDraftId, setVerifyingDraftId] = useState(null);
   const [verifyingPaymentId, setVerifyingPaymentId] = useState(null);
+  const [resumingPaymentId, setResumingPaymentId] = useState(null);
 
   // My Payments (History) state
   const [payments, setPayments] = useState([]);
@@ -177,6 +178,60 @@ const Payments = () => {
       toast.error(err?.response?.data?.message || "Could not verify payment yet.");
     } finally {
       setVerifyingPaymentId(null);
+    }
+  };
+
+  const handleResumePaymentRow = async (item) => {
+    const pId = item._id || item.id || item.paymentId;
+    if (item.paymentLink) {
+      window.location.href = item.paymentLink;
+      return;
+    }
+    const rId =
+      typeof item?.repair === "object"
+        ? item.repair?._id || item.repair?.id
+        : item?.repair || item?.repairId;
+    if (!rId) {
+      toast.error("Cannot resume payment: repair reference is missing.");
+      return;
+    }
+    try {
+      setResumingPaymentId(pId);
+      let res;
+      if (item.purpose === "booking_charge") {
+        res = await repairService.initiateBookingPayment(rId);
+      } else if (item.purpose === "additional_work") {
+        const addRes = await repairService.getAdditionalWork(rId);
+        const list =
+          addRes?.data?.items ||
+          addRes?.items ||
+          addRes?.data?.entries ||
+          addRes?.entries ||
+          [];
+        const match =
+          list.find((e) => (e.status || "").toLowerCase() === "approved") ||
+          list[0];
+        const entryId = match?._id || match?.id;
+        if (entryId) {
+          res = await repairService.initiateAdditionalWorkPayment(rId, entryId);
+        }
+      } else {
+        res = await repairService.initiateRepairPayment(rId);
+      }
+      const data = res?.data || res;
+      if (data?.paymentLink) {
+        if (typeof window !== "undefined" && data.reference && item.purpose === "booking_charge") {
+          localStorage.setItem(`draft_ref_${rId}`, data.reference);
+          localStorage.setItem("pending_booking_reference", data.reference);
+        }
+        window.location.href = data.paymentLink;
+        return;
+      }
+      router.push(`/dashboard/repairs/${rId}`);
+    } catch (err) {
+      toast.error(err?.response?.data?.message || "Could not resume payment.");
+    } finally {
+      setResumingPaymentId(null);
     }
   };
 
@@ -386,13 +441,15 @@ const Payments = () => {
                             {verifyingPaymentId === pId ? "Verifying..." : "Verify"}
                           </button>
                         )}
-                        {isPending && item.paymentLink && (
-                          <a
-                            href={item.paymentLink}
+                        {isPending && (item.paymentLink || item.canResume) && (
+                          <button
+                            type="button"
                             className="btn-history-resume"
+                            disabled={resumingPaymentId === pId}
+                            onClick={() => handleResumePaymentRow(item)}
                           >
-                            Resume
-                          </a>
+                            {resumingPaymentId === pId ? "Loading..." : "Resume"}
+                          </button>
                         )}
                         <span className={statusMeta.className}>
                           <span className="status-dot">●</span>

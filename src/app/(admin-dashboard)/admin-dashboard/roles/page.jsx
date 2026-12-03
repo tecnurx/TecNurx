@@ -94,16 +94,21 @@ const AdminRolesPage = () => {
           "repairs:manage",
           "payments:read",
           "payments:manage",
+          "fees:manage",
           "engineers:manage",
           "engineers:verify",
           "users:read",
           "users:manage",
+          "devices:manage",
           "logistics:read",
           "logistics:manage",
-          "catalog:manage",
-          "catalog:read",
           "services:read",
           "services:manage",
+          "support:tickets:read",
+          "support:tickets:reply",
+          "waitlist:read",
+          "enquiries:read",
+          "enquiries:manage",
         ]);
       }
     } catch (err) {

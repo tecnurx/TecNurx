@@ -222,7 +222,7 @@
   border-radius: 14px;
   border: 1px solid #e2e8f0;
   box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.04);
-  width: 165px;
+  width: 240px;
   overflow: hidden;
   z-index: 1000;
   animation: countryDropFade 0.15s ease-out;
@@ -273,6 +273,39 @@
 .country-option.active {
   background: #f8fafc;
   font-weight: 600;
+}
+
+.country-option.disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.country-option.disabled:hover {
+  background: transparent;
+}
+
+.country-coming-soon {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  font-weight: 600;
+  font-style: italic;
+  color: #92400e;
+  background: #fef9c3;
+  border: 1px solid #fde68a;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  white-space: nowrap;
+}
+
+.coming-soon-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #f59e0b;
+  flex-shrink: 0;
 }
 
 .country-divider {
@@ -357,6 +390,7 @@
 
 .drawer-country-options {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
 }
 
@@ -381,6 +415,27 @@
   background: #fffdf5;
   color: #0f172a;
   font-weight: 600;
+}
+
+.drawer-country-btn.disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+  background: #f8fafc;
+}
+
+.drawer-country-coming-soon {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  font-weight: 600;
+  font-style: italic;
+  color: #92400e;
+  background: #fef9c3;
+  border: 1px solid #fde68a;
+  padding: 2px 7px;
+  border-radius: 9999px;
+  white-space: nowrap;
 }
 
 /* Mobile Side Drawer */

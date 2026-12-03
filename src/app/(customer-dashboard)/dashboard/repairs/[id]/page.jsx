@@ -153,8 +153,9 @@ export default function RepairDetailPage({ params }) {
       try {
         setLoading(true);
 
-        const [detailRes, trackRes, quoteRes, addRes, payRes] = await Promise.allSettled([
+        const [detailRes, timelineRes, trackRes, quoteRes, addRes, payRes] = await Promise.allSettled([
           repairService.getRepairDetails(repairId),
+          repairService.getRepairTimeline(repairId),
           repairService.trackRepair(repairId),
           repairService.getQuote(repairId),
           repairService.getAdditionalWork(repairId),
@@ -169,7 +170,13 @@ export default function RepairDetailPage({ params }) {
           setRepair(data);
         }
 
-        if (trackRes.status === "fulfilled") {
+        const timelineData =
+          timelineRes.status === "fulfilled"
+            ? timelineRes.value?.data || timelineRes.value
+            : null;
+        if (Array.isArray(timelineData?.timeline) && timelineData.timeline.length > 0) {
+          setTrackData(timelineData);
+        } else if (trackRes.status === "fulfilled") {
           setTrackData(trackRes.value?.data || trackRes.value);
         }
 
@@ -254,13 +261,24 @@ export default function RepairDetailPage({ params }) {
           }
         }
 
+        const completedDate = item.completedAt
+          ? new Date(item.completedAt).toLocaleDateString("en-US", {
+              month: "short",
+              day: "numeric",
+              hour: "2-digit",
+              minute: "2-digit",
+            })
+          : isCompleted
+          ? getOffsetTime(idx * 60)
+          : null;
+
         return {
-          id: item.status || String(idx + 1),
+          id: item.stage || item.status || String(idx + 1),
           label: item.label || (item.status ? item.status.replace(/_/g, " ") : `Step ${idx + 1}`),
           completed: isCompleted,
           isActive: isActive,
-          date: isCompleted ? getOffsetTime(idx * 60) : null,
-          actionNote: actionNote,
+          date: completedDate,
+          actionNote: actionNote || item.note || null,
         };
       });
     }
@@ -337,7 +355,8 @@ export default function RepairDetailPage({ params }) {
     }
   };
 
-  const formatDisplayId = (id) => {
+  const formatDisplayId = (id, bookingReference) => {
+    if (bookingReference) return bookingReference;
     if (!id) return "TNX-01";
     const clean = String(id);
     return clean.length > 8 ? clean.slice(-8).toUpperCase() : clean.toUpperCase();
@@ -385,6 +404,12 @@ export default function RepairDetailPage({ params }) {
     (repair?.bookingCharge?.total > 0 ? repair.bookingCharge.total : null) ??
     repair?.estimatedCost?.totalCost ??
     (laborCost + partsCost);
+
+  const hasIssuedQuote = Boolean(
+    repair?.quote?.issuedAt ||
+      (quoteData?.total ?? 0) > 0 ||
+      (repair?.quote?.total ?? 0) > 0
+  );
 
   // Status badge label sourced dynamically from backend
   const statusStr = (trackData?.currentStatus || repair?.status || "pending_quote").toLowerCase();
@@ -504,7 +529,7 @@ export default function RepairDetailPage({ params }) {
           </div>
 
           <p className="detail-subtitle">
-            {issueTitle} · Repair #{formatDisplayId(repairId)} · Submitted{" "}
+            {issueTitle} · Repair #{formatDisplayId(repairId, repair?.bookingReference)} · Submitted{" "}
             {submittedDate}
           </p>
         </div>
@@ -581,7 +606,8 @@ export default function RepairDetailPage({ params }) {
           </div>
 
           {/* Quote & Engineer Summary (Left column, under Progress) */}
-          {(repair?.quote ||
+          {(hasIssuedQuote ||
+            (repair?.estimatedCost?.totalCost ?? 0) > 0 ||
             repair?.engineer ||
             repair?.engineerNotes ||
             repair?.partsUsed?.length > 0 ||
@@ -621,7 +647,7 @@ export default function RepairDetailPage({ params }) {
                   </div>
                 )}
 
-                {repair?.quote && (
+                {hasIssuedQuote ? (
                   <>
                     <div className="info-key-val-row">
                       <span className="info-label">Parts</span>
@@ -647,6 +673,32 @@ export default function RepairDetailPage({ params }) {
                       <span className="info-label">Payment status</span>
                       <span className="info-value" style={{ textTransform: "capitalize" }}>
                         {repair?.paymentStatus || "pending"}
+                      </span>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    {(repair?.estimatedCost?.totalCost ?? 0) > 0 && (
+                      <div className="info-key-val-row">
+                        <span className="info-label">Estimated total cost</span>
+                        <span className="info-value" style={{ fontWeight: 700 }}>
+                          ₦{Number(repair.estimatedCost.totalCost).toLocaleString()}
+                        </span>
+                      </div>
+                    )}
+                    {(repair?.bookingCharge?.total ?? 0) > 0 && (
+                      <div className="info-key-val-row">
+                        <span className="info-label">Booking fee</span>
+                        <span className="info-value" style={{ textTransform: "capitalize" }}>
+                          ₦{Number(repair.bookingCharge.total).toLocaleString()} (
+                          {repair.bookingCharge.status || "pending"})
+                        </span>
+                      </div>
+                    )}
+                    <div className="info-key-val-row">
+                      <span className="info-label">Amount paid</span>
+                      <span className="info-value">
+                        ₦{Number(repair?.amountPaid ?? 0).toLocaleString()}
                       </span>
                     </div>
                   </>

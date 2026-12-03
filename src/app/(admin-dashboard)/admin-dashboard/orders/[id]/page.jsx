@@ -1,7 +1,7 @@
 "use client";
 import TecNurxLoader from "@/components/TecNurxLoader";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { adminService } from "../../../../../../services/admin/admin";
 import { useStaffPermissions } from "../../../../../../config/adminPermissions";
@@ -21,6 +21,8 @@ import {
   Mail,
   Award,
   ExternalLink,
+  Check,
+  Clock,
 } from "lucide-react";
 import { toast } from "@/components/CustomToast";
 
@@ -29,17 +31,25 @@ export default function OrderDetails() {
   const router = useRouter();
   const { can } = useStaffPermissions();
   const canAssign = can("repairs:assign");
+  const canManageQuote = can("repairs:manage");
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
   const [availableData, setAvailableData] = useState(null);
   const [repairDetails, setRepairDetails] = useState(null);
+  const [trackData, setTrackData] = useState(null);
   const [engineers, setEngineers] = useState([]);
   const [selectedEngineerId, setSelectedEngineerId] = useState("");
+  const [reassignReason, setReassignReason] = useState("");
 
   const [reassigning, setReassigning] = useState(false);
   const [reassignSuccess, setReassignSuccess] = useState("");
+  const [quotePreview, setQuotePreview] = useState(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [sendingQuote, setSendingQuote] = useState(false);
+  const [overridePrice, setOverridePrice] = useState("");
+  const [overrideReason, setOverrideReason] = useState("");
 
   const fetchData = async () => {
     try {
@@ -47,9 +57,10 @@ export default function OrderDetails() {
       setError(null);
       setReassignSuccess("");
 
-      const [availRes, detailsRes] = await Promise.allSettled([
+      const [availRes, detailsRes, timelineRes] = await Promise.allSettled([
         adminService.getAvailableEngineersForRepair(id),
         adminService.getRepairById(id),
+        adminService.getRepairTimeline(id),
       ]);
 
       if (availRes.status === "fulfilled") {
@@ -69,6 +80,11 @@ export default function OrderDetails() {
           detailsRes.value;
         setRepairDetails(rData);
       }
+
+      if (timelineRes.status === "fulfilled") {
+        const tlData = timelineRes.value?.data || timelineRes.value || null;
+        setTrackData(tlData);
+      }
     } catch (err) {
       console.error("Failed to load order details:", err);
       setError(
@@ -87,10 +103,59 @@ export default function OrderDetails() {
     }
   }, [id]);
 
+  const handlePreviewQuote = async () => {
+    try {
+      setPreviewLoading(true);
+      const res = await adminService.previewRepairQuote(id);
+      const preview = res?.data || res;
+      setQuotePreview(preview);
+    } catch (err) {
+      toast.error(
+        err?.response?.data?.message || "Could not preview quote markup."
+      );
+    } finally {
+      setPreviewLoading(false);
+    }
+  };
+
+  const handleSendAdminQuote = async () => {
+    const trimmedPrice = String(overridePrice).trim();
+    const hasOverride = trimmedPrice !== "" && Number(trimmedPrice) > 0;
+    if (hasOverride && !overrideReason.trim()) {
+      toast.error("An override reason is required when setting a custom price.");
+      return;
+    }
+    try {
+      setSendingQuote(true);
+      const payload = hasOverride
+        ? {
+            customerPrice: Number(trimmedPrice),
+            overrideReason: overrideReason.trim(),
+          }
+        : {};
+      await adminService.sendRepairQuote(id, payload);
+      toast.success("Quote sent to customer!");
+      setOverridePrice("");
+      setOverrideReason("");
+      setQuotePreview(null);
+      await fetchData();
+    } catch (err) {
+      toast.error(
+        err?.response?.data?.message || "Failed to send quote to customer."
+      );
+    } finally {
+      setSendingQuote(false);
+    }
+  };
+
   const handleReassign = async (engineerIdToAssign) => {
     const targetId = engineerIdToAssign || selectedEngineerId;
     if (!targetId) {
       toast.error("Please select an engineer to assign.");
+      return;
+    }
+    if (!reassignReason.trim()) {
+      toast.error("Please provide a reason for reassignment.");
       return;
     }
 
@@ -98,13 +163,14 @@ export default function OrderDetails() {
       setReassigning(true);
       setReassignSuccess("");
 
-      await adminService.reassignRepair(id, targetId);
+      await adminService.reassignRepair(id, targetId, reassignReason.trim());
       const successMsg = "Engineer successfully reassigned to this repair!";
       setReassignSuccess(successMsg);
       toast.success(successMsg);
 
       await fetchData();
       setSelectedEngineerId("");
+      setReassignReason("");
     } catch (err) {
       const errMsg =
         err.response?.data?.message || err.message || "Failed to reassign repair.";
@@ -114,6 +180,100 @@ export default function OrderDetails() {
       setReassigning(false);
     }
   };
+
+  const trackSteps = useMemo(() => {
+    const createdAtTime = repairDetails?.createdAt
+      ? new Date(repairDetails.createdAt).getTime()
+      : Date.now();
+    const formatStepTime = (dateVal, offsetMins = 0) => {
+      const d = dateVal ? new Date(dateVal) : new Date(createdAtTime + offsetMins * 60000);
+      if (isNaN(d.getTime())) return null;
+      return d.toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+    };
+
+    if (trackData?.timeline && Array.isArray(trackData.timeline) && trackData.timeline.length > 0) {
+      return trackData.timeline.map((item, idx) => {
+        const isCompleted = Boolean(item.completed);
+        const isActive =
+          !isCompleted && (idx === 0 || trackData.timeline[idx - 1]?.completed);
+
+        let actionNote = null;
+        if (isActive) {
+          if (item.status === "quote_provided" || item.status === "quote_ready") {
+            actionNote = "Awaiting customer quote approval";
+          } else if (item.status === "pending_quote") {
+            actionNote = "Assessment in progress";
+          } else if (item.status === "scheduled") {
+            actionNote = "Scheduling repair logistics";
+          } else if (item.status === "engineer_assigned") {
+            actionNote = "Engineer assigned to device";
+          } else if (item.status === "in_progress") {
+            actionNote = "Repair in progress";
+          }
+        }
+
+        return {
+          id: item.stage || item.status || String(idx + 1),
+          label:
+            item.label ||
+            (item.status ? item.status.replace(/_/g, " ") : `Step ${idx + 1}`),
+          completed: isCompleted,
+          isActive,
+          date: isCompleted
+            ? formatStepTime(item.completedAt || item.timestamp || item.date, idx * 60)
+            : null,
+          actionNote: actionNote || item.note || null,
+        };
+      });
+    }
+
+    const status = (repairDetails?.status || "pending_quote").toLowerCase();
+    let completedCount = 1;
+    if (status === "completed" || status === "delivered") completedCount = 6;
+    else if (status === "in_progress" || status === "in_repair" || status === "awaiting_parts") completedCount = 5;
+    else if (status === "paid" || status === "payment_completed") completedCount = 4;
+    else if (
+      status === "quote_ready" ||
+      status === "quote_provided" ||
+      status === "awaiting_approval" ||
+      status === "diagnosing" ||
+      status === "inspected"
+    ) {
+      completedCount = 3;
+    } else if (status === "scheduled" || status === "engineer_assigned") {
+      completedCount = 2;
+    }
+
+    const stepDefs = [
+      { id: "1", label: "Order placed", offsetMins: 0 },
+      { id: "2", label: "Engineer assigned", offsetMins: 5 },
+      { id: "3", label: "Diagnosis & quote", offsetMins: 1440 },
+      { id: "4", label: "Payment", offsetMins: null },
+      { id: "5", label: "Repair in progress", offsetMins: null },
+      { id: "6", label: "Completed", offsetMins: null },
+    ];
+
+    return stepDefs.map((step, idx) => {
+      const isCompleted = idx < completedCount;
+      const isActive = idx === completedCount;
+      return {
+        id: step.id,
+        label: step.label,
+        completed: isCompleted,
+        isActive,
+        date:
+          isCompleted && step.offsetMins !== null
+            ? formatStepTime(null, step.offsetMins)
+            : null,
+        actionNote: isActive ? `Current stage: ${step.label}` : null,
+      };
+    });
+  }, [trackData, repairDetails]);
 
   if (loading) {
     return <TecNurxLoader minHeight="65vh" size="lg" />;
@@ -188,7 +348,9 @@ export default function OrderDetails() {
               : `Repair Order #${id?.slice(-8)?.toUpperCase() || id}`}
           </h1>
           <p className="admin-hero-sub">
-            Order #{id?.slice(-8)?.toUpperCase() || id}
+            {repairDetails?.bookingReference
+              ? repairDetails.bookingReference
+              : `Order #${id?.slice(-8)?.toUpperCase() || id}`}
             {repairDetails?.issueCategory
               ? ` · ${repairDetails.issueCategory.replace(/_/g, " ")}`
               : ""}
@@ -247,7 +409,58 @@ export default function OrderDetails() {
           alignItems: "start",
         }}
       >
-        {/* Left Column: Order & Service Location Details */}
+        {/* Left Column: Progress Timeline */}
+        <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
+          <div className="adcard">
+            <h2
+              style={{
+                fontSize: "18px",
+                fontWeight: "700",
+                margin: "0 0 22px",
+                color: "#0f172a",
+                letterSpacing: "-0.01em",
+              }}
+            >
+              Progress
+            </h2>
+
+            <div className="timeline-container">
+              {trackSteps.map((step, idx) => {
+                let rowClass = "upcoming";
+                if (step.completed) rowClass = "completed";
+                if (step.isActive) rowClass = "active";
+
+                return (
+                  <div key={step.id} className={`timeline-step-row ${rowClass}`}>
+                    <div className="timeline-step-indicator">
+                      <div className="timeline-circle">
+                        {step.completed && (
+                          <Check size={12} strokeWidth={3} color="#ffffff" />
+                        )}
+                        {step.isActive && <span className="timeline-active-dot" />}
+                      </div>
+                      {idx < trackSteps.length - 1 && (
+                        <div className="timeline-connecting-line" />
+                      )}
+                    </div>
+
+                    <div className="timeline-step-content">
+                      <h3 className="timeline-step-label">{step.label}</h3>
+                      {step.date && (
+                        <p className="timeline-step-time">{step.date}</p>
+                      )}
+                      {step.actionNote && (
+                        <p className="timeline-step-action-note">{step.actionNote}</p>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* Right Column: Order Details, Service Location & Available Engineers */}
         <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
           {/* Repair Details Card (If available) */}
           {repairDetails && (
@@ -342,6 +555,186 @@ export default function OrderDetails() {
                   )}
                 </div>
               </div>
+            </div>
+          )}
+
+          {/* Diagnostic & Quote Markup Card */}
+          {(repairDetails?.diagnosticReport || repairDetails?.quote?.total > 0) && (
+            <div className="adcard">
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  marginBottom: "14px",
+                  flexWrap: "wrap",
+                  gap: "10px",
+                }}
+              >
+                <h2 style={{ fontSize: "17px", fontWeight: "600", margin: 0, color: "#0f172a" }}>
+                  Diagnostic Report &amp; Customer Quote
+                </h2>
+                {repairDetails?.diagnosticReport?.proposedRepairCost > 0 && canManageQuote && (
+                  <button
+                    type="button"
+                    onClick={handlePreviewQuote}
+                    disabled={previewLoading}
+                    className="admin-btn-outline"
+                    style={{ fontSize: "13px", padding: "6px 12px" }}
+                  >
+                    {previewLoading ? "Calculating..." : "Preview Markup Quote"}
+                  </button>
+                )}
+              </div>
+
+              {repairDetails?.diagnosticReport && (
+                <div
+                  style={{
+                    background: "#f8fafc",
+                    border: "1px solid #e2e8f0",
+                    borderRadius: "10px",
+                    padding: "12px 14px",
+                    marginBottom: "14px",
+                    fontSize: "13px",
+                    display: "grid",
+                    gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+                    gap: "10px",
+                  }}
+                >
+                  <div>
+                    <span style={{ color: "#64748b", display: "block", fontSize: "12px" }}>Fault Found</span>
+                    <strong style={{ color: "#0f172a" }}>{repairDetails.diagnosticReport.faultFound || "—"}</strong>
+                  </div>
+                  <div>
+                    <span style={{ color: "#64748b", display: "block", fontSize: "12px" }}>Repair Required</span>
+                    <strong style={{ color: "#0f172a" }}>{repairDetails.diagnosticReport.repairRequired || "—"}</strong>
+                  </div>
+                  <div>
+                    <span style={{ color: "#64748b", display: "block", fontSize: "12px" }}>Engineer Proposed Cost</span>
+                    <strong style={{ color: "#0f172a" }}>
+                      ₦{Number(repairDetails.diagnosticReport.proposedRepairCost || 0).toLocaleString()}
+                    </strong>
+                  </div>
+                </div>
+              )}
+
+              {repairDetails?.quote?.total > 0 && (
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
+                    gap: "12px",
+                    padding: "12px 14px",
+                    borderRadius: "10px",
+                    background: "#f0fdf4",
+                    border: "1px solid #bbf7d0",
+                    marginBottom: "14px",
+                    fontSize: "13px",
+                  }}
+                >
+                  {repairDetails.quote.engineerCost !== undefined && (
+                    <div>
+                      <span style={{ color: "#166534", display: "block", fontSize: "12px" }}>Engineer Cost</span>
+                      <strong>₦{Number(repairDetails.quote.engineerCost).toLocaleString()}</strong>
+                    </div>
+                  )}
+                  {repairDetails.quote.markupPercent !== undefined && (
+                    <div>
+                      <span style={{ color: "#166534", display: "block", fontSize: "12px" }}>Markup Applied</span>
+                      <strong>{repairDetails.quote.markupPercent}%</strong>
+                    </div>
+                  )}
+                  <div>
+                    <span style={{ color: "#166534", display: "block", fontSize: "12px" }}>Customer Quote Total</span>
+                    <strong>₦{Number(repairDetails.quote.total).toLocaleString()}</strong>
+                  </div>
+                  {repairDetails.quote.priceOverridden && (
+                    <div>
+                      <span style={{ color: "#166534", display: "block", fontSize: "12px" }}>Override Reason</span>
+                      <strong>{repairDetails.quote.overrideReason || "Manual override"}</strong>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {quotePreview && (
+                <div
+                  style={{
+                    padding: "14px",
+                    borderRadius: "10px",
+                    border: "1px solid #fde68a",
+                    background: "#fffbeb",
+                    marginBottom: "14px",
+                    fontSize: "13px",
+                  }}
+                >
+                  <div style={{ display: "flex", gap: "20px", flexWrap: "wrap", marginBottom: "12px" }}>
+                    <span>
+                      Engineer Cost:{" "}
+                      <strong>₦{Number(quotePreview.engineerCost ?? 0).toLocaleString()}</strong>
+                    </span>
+                    <span>
+                      Markup:{" "}
+                      <strong>{quotePreview.markupPercent ?? 10}%</strong>
+                    </span>
+                    <span>
+                      Customer Price:{" "}
+                      <strong>₦{Number(quotePreview.customerPrice ?? quotePreview.total ?? 0).toLocaleString()}</strong>
+                    </span>
+                  </div>
+
+                  {canManageQuote && (
+                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr auto", gap: "10px", alignItems: "end" }}>
+                      <div>
+                        <label style={{ display: "block", fontSize: "12px", color: "#475569", marginBottom: "4px" }}>
+                          Override Customer Price (optional)
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          placeholder="Leave blank for markup price"
+                          value={overridePrice}
+                          onChange={(e) => setOverridePrice(e.target.value)}
+                          style={{
+                            width: "100%",
+                            padding: "8px 10px",
+                            borderRadius: "8px",
+                            border: "1px solid #d1d5db",
+                            fontSize: "13px",
+                          }}
+                        />
+                      </div>
+                      <div>
+                        <label style={{ display: "block", fontSize: "12px", color: "#475569", marginBottom: "4px" }}>
+                          Override Reason (required if overriding)
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="Reason for custom price..."
+                          value={overrideReason}
+                          onChange={(e) => setOverrideReason(e.target.value)}
+                          style={{
+                            width: "100%",
+                            padding: "8px 10px",
+                            borderRadius: "8px",
+                            border: "1px solid #d1d5db",
+                            fontSize: "13px",
+                          }}
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleSendAdminQuote}
+                        disabled={sendingQuote}
+                        className="admin-btn-yellow"
+                        style={{ padding: "9px 14px", fontSize: "13px" }}
+                      >
+                        {sendingQuote ? "Sending..." : "Send Quote to Customer"}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
 
@@ -457,10 +850,7 @@ export default function OrderDetails() {
               )}
             </div>
           </div>
-        </div>
 
-        {/* Right Column: Available Engineers & Reassignment */}
-        <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
           <div className="adcard">
             <div
               style={{
@@ -622,17 +1012,53 @@ export default function OrderDetails() {
                   </div>
                 )}
 
+                {/* Reassignment Reason (required by backend) */}
+                <div style={{ marginBottom: "14px" }}>
+                  <label
+                    htmlFor="reassign-reason"
+                    style={{
+                      display: "block",
+                      fontSize: "12.5px",
+                      fontWeight: 700,
+                      color: "#334155",
+                      marginBottom: "6px",
+                    }}
+                  >
+                    Reassignment Reason *
+                  </label>
+                  <input
+                    id="reassign-reason"
+                    type="text"
+                    value={reassignReason}
+                    onChange={(e) => setReassignReason(e.target.value)}
+                    placeholder="e.g. Previous engineer declined / closer to customer"
+                    style={{
+                      width: "100%",
+                      padding: "10px 12px",
+                      borderRadius: "8px",
+                      border: "1px solid #cbd5e1",
+                      fontSize: "13.5px",
+                    }}
+                  />
+                </div>
+
                 {/* Reassign Action Button */}
                 <button
                   type="button"
                   onClick={() => handleReassign()}
-                  disabled={!selectedEngineerId || reassigning}
+                  disabled={!selectedEngineerId || !reassignReason.trim() || reassigning}
                   className="admin-btn-primary"
                   style={{
                     width: "100%",
                     padding: "13px 20px",
-                    opacity: !selectedEngineerId || reassigning ? 0.55 : 1,
-                    cursor: !selectedEngineerId || reassigning ? "not-allowed" : "pointer",
+                    opacity:
+                      !selectedEngineerId || !reassignReason.trim() || reassigning
+                        ? 0.55
+                        : 1,
+                    cursor:
+                      !selectedEngineerId || !reassignReason.trim() || reassigning
+                        ? "not-allowed"
+                        : "pointer",
                   }}
                 >
                   {reassigning && <RefreshCw size={16} className="spin-animation" />}

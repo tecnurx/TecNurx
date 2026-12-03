@@ -507,6 +507,18 @@ function BookRepairContent() {
         );
       }
       payload.append("preferredTimeSlot", slotEnum);
+      const selectedCountry =
+        (selectedAddress?.country || "").toLowerCase().includes("ghana") ||
+        (selectedAddress?.country || "").toUpperCase() === "GH"
+          ? "GH"
+          : "NG";
+      if (selectedCountry === "GH") {
+        toast.error("TecNurx is not yet available in your region (Ghana).");
+        setIsSubmitting(false);
+        return;
+      }
+      payload.append("country", selectedCountry);
+      payload.append("region", selectedCountry);
 
       let createdId = createdDraftId;
       let bookData = null;

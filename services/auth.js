@@ -16,6 +16,11 @@ export const authService = {
     return response.data;
   },
 
+  scheduleDemo: async (demoData) => {
+    const response = await axios.post("/business-enquiries", demoData);
+    return response.data;
+  },
+
   login: async (credentials) => {
     const response = await axios.post("/users/loginUser", credentials);
     const { token } = response.data;

@@ -13,6 +13,9 @@ import {
   ArrowRight,
 } from "lucide-react";
 import TecNurxLoader from "@/components/TecNurxLoader";
+import PendingVerificationBanner, {
+  isUnverifiedEngineerError,
+} from "../../components/PendingVerificationBanner";
 
 const formatOrderId = (id) => {
   if (!id) return "N/A";
@@ -37,6 +40,7 @@ const getStatusBadge = (statusRaw) => {
 const RepairsPage = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [isPendingApproval, setIsPendingApproval] = useState(false);
   const [repairs, setRepairs] = useState([]);
   const [activeFilter, setActiveFilter] = useState("all");
   const [searchTerm, setSearchTerm] = useState("");
@@ -53,8 +57,13 @@ const RepairsPage = () => {
         const data = res.data?.repairs || res.repairs || [];
         setRepairs(Array.isArray(data) ? data : []);
       } catch (err) {
-        console.error("Failed to load repairs:", err);
-        setError(err.message || "Failed to load your repairs.");
+        if (isUnverifiedEngineerError(err)) {
+          setIsPendingApproval(true);
+          setRepairs([]);
+        } else {
+          console.error("Failed to load repairs:", err);
+          setError(err.message || "Failed to load your repairs.");
+        }
       } finally {
         setLoading(false);
       }
@@ -210,6 +219,8 @@ const RepairsPage = () => {
           />
         </div>
       </div>
+
+      {isPendingApproval && <PendingVerificationBanner />}
 
       {error && (
         <div

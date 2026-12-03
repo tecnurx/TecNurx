@@ -107,7 +107,9 @@ function BookingConfirmedContent() {
     };
   }, [repairId, router]);
 
-  const displayId = repairId.length > 8 ? repairId.slice(-8).toUpperCase() : repairId.toUpperCase();
+  const displayId =
+    repair?.bookingReference ||
+    (repairId.length > 8 ? repairId.slice(-8).toUpperCase() : repairId.toUpperCase());
   const deviceName = repair?.device?.model || repair?.device?.brand || "iPhone 13 Pro";
   const problemName = repair?.issueCategory?.replace(/_/g, " ") || "Screen replacement";
   const isPickup =

@@ -19,11 +19,16 @@ export const adminService = {
     return response.data;
   },
 
-  reassignRepair: async (repairId, engineerId) => {
+  reassignRepair: async (repairId, engineerId, reason) => {
     const response = await axios.patch(
       `/admin/repairs/${repairId}/reassign`,
-      { engineerId }
+      { engineerId, ...(reason ? { reason } : {}) }
     );
+    return response.data;
+  },
+
+  getRepairTimeline: async (repairId) => {
+    const response = await axios.get(`/admin/repairs/${repairId}/timeline`);
     return response.data;
   },
 
@@ -230,6 +235,85 @@ export const adminService = {
 
   updateFees: async (payload) => {
     const response = await axios.patch("/admin/fees", payload);
+    return response.data;
+  },
+
+  // Device Removal Approval (Admin)
+  approveDeviceRemoval: async (deviceId) => {
+    const response = await axios.post(`/admin/devices/${deviceId}/approve-removal`);
+    return response.data;
+  },
+
+  // Business Enquiries / Demo Requests (Admin)
+  getBusinessEnquiries: async (params = {}) => {
+    const response = await axios.get("/admin/business-enquiries", { params });
+    return response.data;
+  },
+
+  updateBusinessEnquiryStatus: async (enquiryId, payload) => {
+    const response = await axios.patch(
+      `/admin/business-enquiries/${enquiryId}/status`,
+      payload
+    );
+    return response.data;
+  },
+
+  // Waitlist (Admin)
+  getWaitlist: async (params = {}) => {
+    const query = new URLSearchParams(
+      Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== "")
+    ).toString();
+    const baseUrl = process.env.NEXT_PUBLIC_API_URL || "";
+    const token =
+      typeof window !== "undefined"
+        ? localStorage.getItem("staff_token") || localStorage.getItem("token")
+        : null;
+
+    const fetchFresh = async (path) => {
+      const url = `${baseUrl}${path}${query ? `?${query}` : ""}`;
+      const res = await fetch(url, {
+        method: "GET",
+        cache: "no-store",
+        headers: {
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+      });
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => ({}));
+        const err = new Error(errBody?.message || `Request failed (${res.status})`);
+        err.response = { status: res.status, data: errBody };
+        throw err;
+      }
+      return res.json();
+    };
+
+    try {
+      return await fetchFresh("/admin/waitlist");
+    } catch (err) {
+      if (err?.response?.status === 404) {
+        return await fetchFresh("/waitlist");
+      }
+      throw err;
+    }
+  },
+
+  // Requisitions (Admin / Finances)
+  getRequisitions: async (params = {}) => {
+    const response = await axios.get("/admin/requisitions", { params });
+    return response.data;
+  },
+
+  // Admin Quote Preview & Send (with markup & optional override)
+  previewRepairQuote: async (repairId) => {
+    const response = await axios.get(`/admin/repairs/${repairId}/quote/preview`);
+    return response.data;
+  },
+
+  sendRepairQuote: async (repairId, payload = {}) => {
+    const response = await axios.post(
+      `/admin/repairs/${repairId}/quote/send`,
+      payload
+    );
     return response.data;
   },
 };

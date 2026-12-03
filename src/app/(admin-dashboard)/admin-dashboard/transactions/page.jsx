@@ -35,7 +35,7 @@ const AdminTransactions = () => {
           const dateB = new Date(
             b.dateInitiated || b.datePayed || b.createdAt || b.initiatedAt || b.paidAt || b.updatedAt || 0
           ).getTime();
-          return dateA - dateB;
+          return dateB - dateA;
         });
         setPayments(sortedPayments);
 

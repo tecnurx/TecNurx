@@ -123,6 +123,12 @@ export default function DeviceDetailPage({ params }) {
   const [isSubmittingEdit, setIsSubmittingEdit] = useState(false);
   const [isRemoveModalOpen, setIsRemoveModalOpen] = useState(false);
   const [isRemoving, setIsRemoving] = useState(false);
+  const [removalCheck, setRemovalCheck] = useState({
+    loading: false,
+    eligible: true,
+    blockers: [],
+    reason: "",
+  });
   const [editFormData, setEditFormData] = useState({
     deviceType: "phone",
     brand: "",
@@ -147,15 +153,65 @@ export default function DeviceDetailPage({ params }) {
     setIsEditModalOpen(true);
   };
 
+  const openRemoveModal = async () => {
+    setIsRemoveModalOpen(true);
+    setRemovalCheck({ loading: true, eligible: true, blockers: [], reason: "" });
+    try {
+      const res = await deviceService.getRemovalEligibility(deviceId);
+      const data = res?.data || res || {};
+      const blockers = Array.isArray(data.blockers)
+        ? data.blockers
+        : Array.isArray(data.reasons)
+        ? data.reasons
+        : [];
+      const eligible =
+        data.eligible !== undefined
+          ? Boolean(data.eligible)
+          : blockers.length === 0;
+      setRemovalCheck({
+        loading: false,
+        eligible,
+        blockers,
+        reason: data.reason || data.message || "",
+      });
+    } catch {
+      // Fallback to local repair check if eligibility endpoint isn't available
+      setRemovalCheck({
+        loading: false,
+        eligible: repairs.length === 0,
+        blockers:
+          repairs.length > 0
+            ? ["This device has repair history and cannot be removed."]
+            : [],
+        reason: "",
+      });
+    }
+  };
+
   const handleRemoveDevice = async () => {
-    if (repairs.length > 0) {
-      toast.error("Devices with repair history cannot be removed.");
+    if (!removalCheck.eligible) {
+      toast.error(
+        removalCheck.reason ||
+          removalCheck.blockers[0] ||
+          "This device cannot be removed right now."
+      );
       return;
     }
     setIsRemoving(true);
     try {
-      await deviceService.deleteDevice({ deviceId });
-      toast.success("Device removed successfully");
+      try {
+        const res = await deviceService.requestDeviceRemoval(deviceId);
+        toast.success(
+          res?.message || "Device removal request submitted for review."
+        );
+      } catch (reqErr) {
+        if (reqErr?.response?.status === 404) {
+          await deviceService.deleteDevice({ deviceId });
+          toast.success("Device removed successfully");
+        } else {
+          throw reqErr;
+        }
+      }
       setIsRemoveModalOpen(false);
       router.push("/dashboard/devices");
     } catch (err) {
@@ -321,7 +377,7 @@ export default function DeviceDetailPage({ params }) {
               type="button"
               className="btn-device-action-outline"
               style={{ borderColor: "#fecaca", color: "#b91c1c" }}
-              onClick={() => setIsRemoveModalOpen(true)}
+              onClick={openRemoveModal}
             >
               <Trash2 size={15} />
               <span>Remove</span>
@@ -783,6 +839,38 @@ export default function DeviceDetailPage({ params }) {
               </button>
             </div>
 
+            {removalCheck.loading ? (
+              <p style={{ fontSize: "14px", color: "#64748b", margin: "0 0 16px" }}>
+                Checking removal eligibility...
+              </p>
+            ) : !removalCheck.eligible ? (
+              <div
+                style={{
+                  background: "#fef2f2",
+                  border: "1px solid #fecaca",
+                  borderRadius: "12px",
+                  padding: "12px 14px",
+                  marginBottom: "16px",
+                  color: "#991b1b",
+                  fontSize: "13.5px",
+                }}
+              >
+                <strong>Cannot remove this device yet:</strong>
+                {removalCheck.reason && (
+                  <p style={{ margin: "6px 0 0" }}>{removalCheck.reason}</p>
+                )}
+                {removalCheck.blockers.length > 0 && (
+                  <ul style={{ margin: "6px 0 0", paddingLeft: "18px" }}>
+                    {removalCheck.blockers.map((b, i) => (
+                      <li key={i}>
+                        {typeof b === "string" ? b : b?.message || b?.reason || JSON.stringify(b)}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ) : null}
+
             <div className="device-form-actions">
               <button
                 type="button"
@@ -796,10 +884,10 @@ export default function DeviceDetailPage({ params }) {
                 type="button"
                 className="btn-modal-submit"
                 style={{ background: "#dc2626", color: "#ffffff" }}
-                disabled={isRemoving}
+                disabled={isRemoving || removalCheck.loading || !removalCheck.eligible}
                 onClick={handleRemoveDevice}
               >
-                {isRemoving ? "Removing..." : "Confirm remove"}
+                {isRemoving ? "Submitting..." : "Confirm remove"}
               </button>
             </div>
           </div>

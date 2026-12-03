@@ -28,9 +28,18 @@ export default function AdminFeesPage() {
   const [currency, setCurrency] = useState("NGN");
   const [chargeReturnLegAtBooking, setChargeReturnLegAtBooking] = useState(true);
   const [chargeDiagnosticFeeOnPayNow, setChargeDiagnosticFeeOnPayNow] = useState(true);
+  const [paymentProvider, setPaymentProvider] = useState("paystack");
+  const [effectiveProvider, setEffectiveProvider] = useState(null);
+  const [providerFallbackReason, setProviderFallbackReason] = useState(null);
+  const [paymentProviderMode, setPaymentProviderMode] = useState(null);
+  const [payLaterEnabled, setPayLaterEnabled] = useState(false);
+  const [payLaterDecisionDelayMinutes, setPayLaterDecisionDelayMinutes] = useState(30);
+  const [payLaterMinimumAmount, setPayLaterMinimumAmount] = useState(0);
+  const [quoteMarkupPercent, setQuoteMarkupPercent] = useState(10);
+  const [enabledCountries, setEnabledCountries] = useState(["NG"]);
   const [zones, setZones] = useState([]);
 
-  const applyConfigData = (cfg) => {
+  const applyConfigData = (cfg, rootMeta = {}) => {
     if (!cfg) return;
     setDiagnosticFee(cfg.diagnosticFee ?? 5000);
     setDropoffFee(cfg.dropoffFee ?? 0);
@@ -45,6 +54,25 @@ export default function AdminFeesPage() {
       cfg.chargeDiagnosticFeeOnPayNow !== undefined
         ? Boolean(cfg.chargeDiagnosticFeeOnPayNow)
         : true
+    );
+    setPaymentProvider(cfg.paymentProvider || "paystack");
+    setEffectiveProvider(
+      rootMeta.effectiveProvider || cfg.effectiveProvider || cfg.paymentProvider || null
+    );
+    setProviderFallbackReason(
+      rootMeta.providerFallbackReason ?? cfg.providerFallbackReason ?? null
+    );
+    setPaymentProviderMode(
+      rootMeta.paymentProviderMode ?? cfg.paymentProviderMode ?? null
+    );
+    setPayLaterEnabled(Boolean(cfg.payLaterEnabled));
+    setPayLaterDecisionDelayMinutes(cfg.payLaterDecisionDelayMinutes ?? 30);
+    setPayLaterMinimumAmount(cfg.payLaterMinimumAmount ?? 0);
+    setQuoteMarkupPercent(cfg.quoteMarkupPercent ?? 10);
+    setEnabledCountries(
+      Array.isArray(cfg.enabledCountries) && cfg.enabledCountries.length > 0
+        ? cfg.enabledCountries
+        : ["NG"]
     );
     const list = Array.isArray(cfg.deliveryZones) ? cfg.deliveryZones : [];
     setZones(
@@ -65,14 +93,13 @@ export default function AdminFeesPage() {
       try {
         setLoading(true);
         const res = await adminService.getFees();
+        const root = res?.data || res || {};
         const cfg =
-          res?.data?.effective ||
-          res?.data?.config ||
-          res?.data?.fees ||
-          res?.effective ||
-          res?.data ||
-          res;
-        applyConfigData(cfg);
+          root.effective ||
+          root.config ||
+          root.fees ||
+          root;
+        applyConfigData(cfg, root);
       } catch (err) {
         console.error("Failed to load fee config:", err);
         toast.error(err?.response?.data?.message || "Failed to load fee configuration");
@@ -108,6 +135,12 @@ export default function AdminFeesPage() {
         chargeDiagnosticFeeOnPayNow: Boolean(chargeDiagnosticFeeOnPayNow),
         draftTtlHours: Number(draftTtlHours) || 24,
         currency: currency.trim() || "NGN",
+        paymentProvider,
+        payLaterEnabled: Boolean(payLaterEnabled),
+        payLaterDecisionDelayMinutes: Number(payLaterDecisionDelayMinutes) || 30,
+        payLaterMinimumAmount: Number(payLaterMinimumAmount) || 0,
+        quoteMarkupPercent: Math.min(100, Math.max(0, Number(quoteMarkupPercent) || 0)),
+        enabledCountries: enabledCountries.length > 0 ? enabledCountries : ["NG"],
         deliveryZones: zones.map((z) => ({
           zone: z.zone.trim(),
           label: z.label.trim(),
@@ -123,13 +156,14 @@ export default function AdminFeesPage() {
       };
 
       const res = await adminService.updateFees(payload);
+      const root = res?.data || res || {};
       const updated =
-        res?.data?.effective ||
-        res?.data?.config ||
-        res?.data?.fees ||
-        res?.data ||
+        root.effective ||
+        root.config ||
+        root.fees ||
+        root ||
         null;
-      if (updated) applyConfigData(updated);
+      if (updated) applyConfigData(updated, root);
       toast.success("Fee configuration updated and cache cleared!");
     } catch (err) {
       console.error("Failed to update fee config:", err);
@@ -252,6 +286,102 @@ export default function AdminFeesPage() {
                 onChange={(e) => setCurrency(e.target.value)}
               />
             </div>
+
+            <div className="fees-field">
+              <label>
+                Payment Provider{" "}
+                {paymentProviderMode ? `(${paymentProviderMode.toUpperCase()} mode)` : ""}
+              </label>
+              <select
+                value={paymentProvider}
+                onChange={(e) => setPaymentProvider(e.target.value)}
+                style={{
+                  width: "100%",
+                  padding: "10px 12px",
+                  borderRadius: "10px",
+                  border: "1px solid #d1d5db",
+                  backgroundColor: "#ffffff",
+                  fontSize: "14px",
+                  fontWeight: 600,
+                }}
+              >
+                <option value="paystack">Paystack (default)</option>
+                <option value="bank78">Bank 78</option>
+              </select>
+              {providerFallbackReason && (
+                <p style={{ margin: "6px 0 0", fontSize: "12px", color: "#b45309" }}>
+                  Active provider fell back to{" "}
+                  <strong>{effectiveProvider || "bank78"}</strong>:{" "}
+                  {providerFallbackReason}
+                </p>
+              )}
+            </div>
+
+            <div className="fees-field">
+              <label>Pay Later Decision Delay (Minutes)</label>
+              <input
+                type="number"
+                min="1"
+                value={payLaterDecisionDelayMinutes}
+                onChange={(e) => setPayLaterDecisionDelayMinutes(e.target.value)}
+              />
+            </div>
+
+            <div className="fees-field">
+              <label>Pay Later Minimum Amount ({currency})</label>
+              <input
+                type="text"
+                inputMode="numeric"
+                value={formatMoneyInput(payLaterMinimumAmount)}
+                onChange={(e) =>
+                  setPayLaterMinimumAmount(sanitizeMoneyInput(e.target.value))
+                }
+              />
+            </div>
+
+            <div className="fees-field">
+              <label>Quote Markup (%)</label>
+              <input
+                type="number"
+                min="0"
+                max="100"
+                step="0.5"
+                value={quoteMarkupPercent}
+                onChange={(e) => setQuoteMarkupPercent(e.target.value)}
+              />
+            </div>
+
+            <div className="fees-field">
+              <label>Enabled Booking Countries</label>
+              <div style={{ display: "flex", gap: "16px", paddingTop: "8px", flexWrap: "wrap" }}>
+                {[
+                  { code: "NG", label: "Nigeria (NG)" },
+                  { code: "GH", label: "Ghana (GH)" },
+                ].map((c) => {
+                  const checked = enabledCountries.includes(c.code);
+                  return (
+                    <label key={c.code} className="fees-checkbox-label">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setEnabledCountries((prev) =>
+                              prev.includes(c.code) ? prev : [...prev, c.code]
+                            );
+                          } else {
+                            setEnabledCountries((prev) =>
+                              prev.filter((item) => item !== c.code)
+                            );
+                          }
+                        }}
+                      />
+                      <span>{c.label}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
           </div>
 
           <div className="fees-toggles-row">
@@ -271,6 +401,15 @@ export default function AdminFeesPage() {
                 onChange={(e) => setChargeDiagnosticFeeOnPayNow(e.target.checked)}
               />
               <span>Charge diagnostic fee on Pay Now bookings</span>
+            </label>
+
+            <label className="fees-checkbox-label">
+              <input
+                type="checkbox"
+                checked={payLaterEnabled}
+                onChange={(e) => setPayLaterEnabled(e.target.checked)}
+              />
+              <span>Enable Repair Now, Pay Later</span>
             </label>
           </div>
         </div>

@@ -2,6 +2,9 @@
 
 import React, { useState, useEffect } from "react";
 import "./coming-soon.css";
+import { CheckCircle2, X } from "lucide-react";
+import { waitlistService } from "../../../services/waitlist";
+import { toast } from "@/components/CustomToast";
 
 // Official Launch: Thursday, 26th Nov 2026 13:00 WAT (UTC+1)
 const LAUNCH_DATE_WAT = new Date("2026-11-26T13:00:00+01:00").getTime();
@@ -14,8 +17,15 @@ export default function ComingSoonPage() {
     minutes: "10",
     seconds: "00",
   });
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
+  const [service, setService] = useState("gadget_insurance");
+  const [consent, setConsent] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
   const [subscribed, setSubscribed] = useState(false);
+  const [successModalData, setSuccessModalData] = useState(null);
   const [isPreview, setIsPreview] = useState(false);
 
   useEffect(() => {
@@ -45,10 +55,41 @@ export default function ComingSoonPage() {
     return () => clearInterval(interval);
   }, []);
 
-  const handleSubscribe = (e) => {
+  const handleSubscribe = async (e) => {
     e.preventDefault();
-    if (!email || !email.includes("@")) return;
-    setSubscribed(true);
+    if (submitting) return;
+    if (!email || !email.includes("@")) {
+      toast.error("Please enter a valid email address.");
+      return;
+    }
+    if (!consent) {
+      toast.error("Please agree to receive launch updates.");
+      return;
+    }
+    try {
+      setSubmitting(true);
+      await waitlistService.subscribe({
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
+        phone: phone.trim(),
+        email: email.trim(),
+        service,
+        consent,
+      });
+      setSubscribed(true);
+      setSuccessModalData({
+        email: email.trim(),
+        serviceLabel:
+          service === "gadget_sales" ? "Gadget Sales" : "Gadget Insurance",
+      });
+      toast.success("Subscribed to the waitlist!");
+    } catch (err) {
+      toast.error(
+        err?.response?.data?.message || "Could not subscribe. Please try again."
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -182,17 +223,110 @@ export default function ComingSoonPage() {
               <p>Sign up for our newsletter</p>
             </div>
 
-            <form onSubmit={handleSubscribe} className="input-button">
-              <input
-                type="email"
-                placeholder="Email address"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-              />
-              <button type="submit">
-                {subscribed ? "Subscribed" : "Submit"}
-              </button>
+            <form
+              onSubmit={handleSubscribe}
+              style={{ display: "flex", flexDirection: "column", gap: "10px", width: "100%" }}
+            >
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))",
+                  gap: "8px",
+                }}
+              >
+                <input
+                  type="text"
+                  placeholder="First name"
+                  value={firstName}
+                  onChange={(e) => setFirstName(e.target.value)}
+                  style={{
+                    padding: "10px 14px",
+                    borderRadius: "9999px",
+                    border: "1px solid #cbd5e1",
+                    fontSize: "14px",
+                  }}
+                />
+                <input
+                  type="text"
+                  placeholder="Last name"
+                  value={lastName}
+                  onChange={(e) => setLastName(e.target.value)}
+                  style={{
+                    padding: "10px 14px",
+                    borderRadius: "9999px",
+                    border: "1px solid #cbd5e1",
+                    fontSize: "14px",
+                  }}
+                />
+                <input
+                  type="tel"
+                  placeholder="Phone number"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  style={{
+                    padding: "10px 14px",
+                    borderRadius: "9999px",
+                    border: "1px solid #cbd5e1",
+                    fontSize: "14px",
+                  }}
+                />
+                <select
+                  value={service}
+                  onChange={(e) => setService(e.target.value)}
+                  aria-label="Service of interest"
+                  style={{
+                    padding: "10px 14px",
+                    borderRadius: "9999px",
+                    border: "1px solid #cbd5e1",
+                    fontSize: "14px",
+                    background: "#ffffff",
+                  }}
+                >
+                  <option value="gadget_insurance">Gadget Insurance</option>
+                  <option value="gadget_sales">Gadget Sales</option>
+                </select>
+              </div>
+              <div className="input-button">
+                <input
+                  type="email"
+                  placeholder="Email address"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                />
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  style={
+                    submitting
+                      ? { opacity: 0.65, cursor: "not-allowed" }
+                      : undefined
+                  }
+                >
+                  {submitting
+                    ? "Saving..."
+                    : subscribed
+                    ? "Subscribed"
+                    : "Submit"}
+                </button>
+              </div>
+              <label
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "8px",
+                  fontSize: "12.5px",
+                  color: "#475569",
+                  cursor: "pointer",
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={consent}
+                  onChange={(e) => setConsent(e.target.checked)}
+                />
+                <span>I agree to receive launch updates for this service.</span>
+              </label>
             </form>
           </div>
 
@@ -353,6 +487,101 @@ export default function ComingSoonPage() {
           </div>
         </div>
       </footer>
+
+      {successModalData && (
+        <div
+          onClick={() => setSuccessModalData(null)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(8, 8, 8, 0.55)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "16px",
+            zIndex: 1000,
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              background: "#ffffff",
+              borderRadius: "24px",
+              padding: "32px 28px",
+              maxWidth: "420px",
+              width: "100%",
+              textAlign: "center",
+              position: "relative",
+              boxShadow: "0 20px 40px rgba(0,0,0,0.16)",
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => setSuccessModalData(null)}
+              aria-label="Close"
+              style={{
+                position: "absolute",
+                top: "16px",
+                right: "16px",
+                background: "#f1f5f9",
+                border: "none",
+                borderRadius: "9999px",
+                width: "32px",
+                height: "32px",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                cursor: "pointer",
+                color: "#475569",
+              }}
+            >
+              <X size={16} />
+            </button>
+
+            <div
+              style={{
+                width: "60px",
+                height: "60px",
+                borderRadius: "9999px",
+                background: "#dcfce7",
+                color: "#16a34a",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                margin: "0 auto 16px",
+              }}
+            >
+              <CheckCircle2 size={32} />
+            </div>
+
+            <h3 style={{ margin: "0 0 8px", fontSize: "22px", fontWeight: 800, color: "#080808" }}>
+              You&apos;re on the waitlist!
+            </h3>
+            <p style={{ margin: "0 0 22px", fontSize: "14.5px", color: "#64748b", lineHeight: 1.55 }}>
+              We&apos;ve registered <strong>{successModalData.email}</strong> for{" "}
+              <strong>{successModalData.serviceLabel}</strong>. We&apos;ll notify you as
+              soon as it goes live.
+            </p>
+            <button
+              type="button"
+              onClick={() => setSuccessModalData(null)}
+              style={{
+                width: "100%",
+                padding: "12px 20px",
+                borderRadius: "9999px",
+                border: "none",
+                background: "#ffc200",
+                color: "#080808",
+                fontWeight: 700,
+                fontSize: "15px",
+                cursor: "pointer",
+              }}
+            >
+              Done
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
