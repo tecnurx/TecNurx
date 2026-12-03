@@ -103,12 +103,12 @@ const HeroSection = () => {
           </div>
 
           <div className="hero-centered-content">
-            <Image
+            {/* <Image
               src={rate}
               alt="Rated 5 stars"
               priority
               className="hero-centered-badge"
-            />
+            /> */}
 
             <h1>
               All your device needs, solved with{" "}
@@ -133,7 +133,7 @@ const HeroSection = () => {
         </div>
       </main>
 
-      {/* Numbers */}
+      {/* Numbers
       <section className="number-section">
         <div className="num-top">
           <span>Talking numbers...</span>
@@ -154,6 +154,7 @@ const HeroSection = () => {
           ))}
         </div>
       </section>
+      */}
     </>
   );
 };

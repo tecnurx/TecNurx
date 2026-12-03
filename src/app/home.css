@@ -2,7 +2,7 @@
   position: relative;
   width: 100%;
   background: #f4f4f4;
-  padding: 48px 24px 80px;
+  padding: 80px 24px 80px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -154,7 +154,7 @@
 
 @media screen and (max-width: 768px) {
   .hero-centered-section {
-    padding: 36px 16px 56px;
+    padding: 56px 16px 56px;
   }
 
   .hero-centered-content {
