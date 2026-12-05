@@ -232,6 +232,18 @@ export default function PaymentDetailPage() {
               <span className="receipt-meta-label">Purpose</span>
               <span className="receipt-meta-val">{formatPurposeLabel(payment.purpose)}</span>
             </div>
+            {payment.provider && (
+              <div className="receipt-meta-item">
+                <span className="receipt-meta-label">Provider</span>
+                <span className="receipt-meta-val" style={{ textTransform: "capitalize" }}>
+                  {payment.provider === "bank78"
+                    ? "Bank78"
+                    : payment.provider === "paystack"
+                    ? "Paystack"
+                    : payment.provider}
+                </span>
+              </div>
+            )}
             <div className="receipt-meta-item">
               <span className="receipt-meta-label">Initiated at</span>
               <span className="receipt-meta-val">

@@ -145,4 +145,9 @@ export const repairService = {
     const response = await axios.get(`/repairs/${trackingId}/track`);
     return response.data;
   },
+
+  getRepairConfirmation: async (repairId) => {
+    const response = await axios.get(`/repairs/${repairId}/confirmation`);
+    return response.data;
+  },
 };

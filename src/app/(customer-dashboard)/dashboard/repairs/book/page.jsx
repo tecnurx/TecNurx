@@ -579,7 +579,10 @@ function BookRepairContent() {
         diagnosticFee: effectiveDiagnosticFee,
         logisticsFee,
         totalPaid: totalDueAtBooking,
-        reference: `TNX-REC-${Math.floor(100000 + Math.random() * 900000)}`,
+        reference:
+          res?.data?.bookingReference ||
+          res?.bookingReference ||
+          `TNX-${String(createdId).slice(-8).toUpperCase()}`,
         paidThrough: "Bank78",
       };
 
@@ -681,7 +684,7 @@ function BookRepairContent() {
 
               <div className="receipt-row">
                 <span className="receipt-label">Reference</span>
-                <span className="receipt-val">{confirmedRepair.reference || "TNX-REC-94821"}</span>
+                <span className="receipt-val">{confirmedRepair.reference || dispId}</span>
               </div>
             </div>
           </div>
@@ -724,7 +727,7 @@ function BookRepairContent() {
 
         <PrintableReceipt
           title="Booking Receipt"
-          reference={confirmedRepair.reference || `TNX-REC-${dispId}`}
+          reference={confirmedRepair.reference || dispId}
           date={new Date().toLocaleDateString()}
           status="Confirmed"
           totalAmount={confirmedRepair.totalPaid}
@@ -743,7 +746,7 @@ function BookRepairContent() {
           rightDetails={[
             {
               label: "Reference",
-              value: confirmedRepair.reference || `TNX-REC-${dispId}`,
+              value: confirmedRepair.reference || dispId,
             },
             { label: "Paid Through", value: confirmedRepair.paidThrough || "Bank78" },
             { label: "Contact", value: confirmedRepair.contactName || "—" },

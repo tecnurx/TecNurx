@@ -30,8 +30,16 @@ function BookingConfirmedContent() {
       : null);
 
   const [repair, setRepair] = useState(null);
+  const [confirmation, setConfirmation] = useState(null);
   const [loading, setLoading] = useState(true);
   const [confirmingMsg, setConfirmingMsg] = useState("Confirming your payment...");
+
+  const formatProviderName = (provider) => {
+    const p = String(provider || "").toLowerCase().trim();
+    if (p === "paystack") return "Paystack";
+    if (p === "bank78") return "Bank78";
+    return provider ? provider : "—";
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -74,17 +82,34 @@ function BookingConfirmedContent() {
                 break;
               }
 
-              setConfirmingMsg("Confirming your payment with Bank78...");
+              setConfirmingMsg("Confirming your payment...");
               await new Promise((resolve) => setTimeout(resolve, 2500));
             }
           } catch (statusErr) {
             console.warn("Could not check booking payment status:", statusErr);
           }
 
-          const res = await repairService.getRepairDetails(repairId);
-          const data = res?.data?.repair || res?.repair || res?.data;
+          const [confRes, detailsRes] = await Promise.allSettled([
+            repairService.getRepairConfirmation(repairId),
+            repairService.getRepairDetails(repairId),
+          ]);
+          const confData =
+            confRes.status === "fulfilled"
+              ? confRes.value?.data?.confirmation ||
+                confRes.value?.confirmation ||
+                confRes.value?.data ||
+                null
+              : null;
+          const data =
+            detailsRes.status === "fulfilled"
+              ? detailsRes.value?.data?.repair ||
+                detailsRes.value?.repair ||
+                detailsRes.value?.data ||
+                null
+              : null;
           if (!cancelled) {
-            setRepair(data);
+            setConfirmation(confData);
+            setRepair(data || confData);
             if (typeof window !== "undefined") {
               sessionStorage.removeItem("pending_booking_repair_id");
               sessionStorage.removeItem("pending_booking_reference");
@@ -108,18 +133,37 @@ function BookingConfirmedContent() {
   }, [repairId, router]);
 
   const displayId =
+    confirmation?.bookingReference ||
     repair?.bookingReference ||
     (repairId.length > 8 ? repairId.slice(-8).toUpperCase() : repairId.toUpperCase());
-  const deviceName = repair?.device?.model || repair?.device?.brand || "iPhone 13 Pro";
-  const problemName = repair?.issueCategory?.replace(/_/g, " ") || "Screen replacement";
+  const deviceName =
+    confirmation?.device?.model ||
+    confirmation?.device?.brand ||
+    repair?.device?.model ||
+    repair?.device?.brand ||
+    "iPhone 13 Pro";
+  const problemName =
+    repair?.issueCategory?.replace(/_/g, " ") ||
+    confirmation?.serviceType?.replace(/_/g, " ") ||
+    "Screen replacement";
   const isPickup =
     repair?.handoverType !== "office_dropoff" &&
     repair?.serviceType !== "workshop_repair" &&
-    repair?.serviceType !== "walkin_repair";
+    repair?.serviceType !== "walkin_repair" &&
+    confirmation?.serviceType !== "workshop_repair" &&
+    confirmation?.serviceType !== "walkin_repair";
 
   if (loading) {
     return <TecNurxLoader minHeight="65vh" size="lg" />;
   }
+
+  const paymentInfo = confirmation?.payment || null;
+  const paidThroughLabel = paymentInfo?.provider
+    ? formatProviderName(paymentInfo.provider)
+    : repair?.paymentGateway
+    ? formatProviderName(repair.paymentGateway)
+    : "—";
+  const paymentRef = paymentInfo?.reference || displayId;
 
   const diagFee = Number(repair?.bookingCharge?.diagnosticFee ?? 5000);
   const logisticsFeeVal = repair?.bookingCharge
@@ -128,8 +172,21 @@ function BookingConfirmedContent() {
     : isPickup
     ? 5000
     : 0;
+  const receiptBreakdown =
+    Array.isArray(paymentInfo?.breakdown) && paymentInfo.breakdown.length > 0
+      ? paymentInfo.breakdown
+      : [
+          { label: "Diagnostic fee", amount: diagFee },
+          {
+            label: isPickup ? "Logistics fee (pickup)" : "Logistics fee (drop-off)",
+            amount: logisticsFeeVal,
+          },
+        ];
   const totalPaidVal = Number(
-    repair?.bookingCharge?.total ?? repair?.amountPaid ?? diagFee + logisticsFeeVal
+    paymentInfo?.amount ??
+      repair?.bookingCharge?.total ??
+      repair?.amountPaid ??
+      diagFee + logisticsFeeVal
   );
 
   return (
@@ -169,48 +226,32 @@ function BookingConfirmedContent() {
           <h2 className="book-card-title">Payment receipt</h2>
 
           <div className="receipt-rows-list">
-            <div className="receipt-row">
-              <span className="receipt-label">Diagnostic fee</span>
-              <span className="receipt-val">
-                ₦{Number(repair?.bookingCharge?.diagnosticFee ?? 5000).toLocaleString()}
-              </span>
-            </div>
-            <div className="receipt-row">
-              <span className="receipt-label">Logistics fee (pickup)</span>
-              <span className="receipt-val">
-                {(() => {
-                  const logistics =
-                    Number(repair?.bookingCharge?.deliveryFee ?? 0) +
-                    Number(repair?.bookingCharge?.returnFee ?? 0);
-                  if (repair?.bookingCharge) {
-                    return logistics === 0 ? "₦0 (Drop-off)" : `₦${logistics.toLocaleString()}`;
-                  }
-                  return isPickup ? "₦5,000" : "₦0 (Drop-off)";
-                })()}
-              </span>
-            </div>
+            {receiptBreakdown.map((item, idx) => (
+              <div className="receipt-row" key={item.key || idx}>
+                <span className="receipt-label">{item.label || "Fee"}</span>
+                <span className="receipt-val">
+                  ₦{Number(item.amount ?? 0).toLocaleString()}
+                </span>
+              </div>
+            ))}
 
             <div className="receipt-divider" />
 
             <div className="receipt-row total">
               <span className="receipt-label-total">Total paid</span>
               <span className="receipt-val-total">
-                ₦{Number(
-                  repair?.bookingCharge?.total ??
-                    repair?.amountPaid ??
-                    (isPickup ? 10000 : 5000)
-                ).toLocaleString()}
+                ₦{totalPaidVal.toLocaleString()}
               </span>
             </div>
 
             <div className="receipt-row">
               <span className="receipt-label">Paid through</span>
-              <span className="receipt-val">{repair?.paymentGateway || "Bank78"}</span>
+              <span className="receipt-val">{paidThroughLabel}</span>
             </div>
 
             <div className="receipt-row">
               <span className="receipt-label">Reference</span>
-              <span className="receipt-val">TNX-REC-{displayId}</span>
+              <span className="receipt-val">{paymentRef}</span>
             </div>
           </div>
         </div>
@@ -253,31 +294,30 @@ function BookingConfirmedContent() {
 
       <PrintableReceipt
         title="Booking Receipt"
-        reference={`TNX-REC-${displayId}`}
+        reference={paymentRef}
         date={
-          repair?.createdAt
+          paymentInfo?.paidAt
+            ? new Date(paymentInfo.paidAt).toLocaleDateString()
+            : repair?.createdAt
             ? new Date(repair.createdAt).toLocaleDateString()
             : new Date().toLocaleDateString()
         }
         status="Confirmed"
         totalAmount={totalPaidVal}
         leftDetails={[
-          { label: "Repair ID", value: `#${displayId}` },
+          { label: "Booking Ref", value: displayId },
           { label: "Device", value: deviceName },
           { label: "Issue", value: problemName },
           { label: "Handover", value: isPickup ? "Pickup & Return" : "Drop-off" },
         ]}
         rightDetails={[
-          { label: "Reference", value: `TNX-REC-${displayId}` },
-          { label: "Paid Through", value: repair?.paymentGateway || "Bank78" },
+          { label: "Reference", value: paymentRef },
+          { label: "Paid Through", value: paidThroughLabel },
         ]}
-        lineItems={[
-          { label: "Diagnostic Fee", amount: diagFee },
-          {
-            label: isPickup ? "Logistics Fee (Pickup)" : "Logistics Fee (Drop-off)",
-            amount: logisticsFeeVal,
-          },
-        ]}
+        lineItems={receiptBreakdown.map((item) => ({
+          label: item.label || "Fee",
+          amount: Number(item.amount ?? 0),
+        }))}
       />
     </div>
   );
