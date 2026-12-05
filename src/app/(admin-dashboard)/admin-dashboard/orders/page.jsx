@@ -104,7 +104,22 @@ const AdminOrders = () => {
     });
   }, [repairs, opsFilter, dateFrom, dateTo]);
 
-  const totalRevenue = repairStats?.totalRevenue || 0;
+  const computedRevenue = useMemo(() => {
+    return repairs.reduce((sum, r) => {
+      const paid =
+        Number(r.amountPaid) > 0
+          ? Number(r.amountPaid)
+          : r.bookingCharge?.status === "completed"
+          ? Number(r.bookingCharge?.total || 0)
+          : 0;
+      return sum + paid;
+    }, 0);
+  }, [repairs]);
+
+  const totalRevenue =
+    Number(repairStats?.totalRevenue) > 0
+      ? Number(repairStats.totalRevenue)
+      : computedRevenue;
   const stats = [
     {
       id: 1,
@@ -115,7 +130,9 @@ const AdminOrders = () => {
     {
       id: 2,
       title: "Completed Repairs",
-      value: repairStats?.completedRepairs ?? 0,
+      value:
+        repairStats?.completedRepairs ??
+        repairs.filter((r) => ["completed", "delivered"].includes((r.status || "").toLowerCase())).length,
       icon: <CheckCircle2 size={24} />,
     },
     {
@@ -127,7 +144,11 @@ const AdminOrders = () => {
     {
       id: 4,
       title: "Pending Repairs",
-      value: repairStats?.pendingRepairs ?? repairs.filter((r) => r.status === "pending").length,
+      value:
+        repairStats?.pendingRepairs ??
+        repairs.filter(
+          (r) => !["completed", "delivered", "cancelled", "abandoned"].includes((r.status || "").toLowerCase())
+        ).length,
       icon: <Wrench size={24} />,
     },
   ];
@@ -225,30 +246,74 @@ const AdminOrders = () => {
       ),
     },
     {
-      header: "Payment Status",
-      accessor: "paymentStatus",
+      header: "Booking",
+      accessor: "bookingCharge.total",
       sortable: true,
-      render: (r) => (
-        <span className={`payment-${r.paymentStatus || "pending"}`} style={{ textTransform: "capitalize" }}>
-          {r.paymentStatus || "pending"}
-        </span>
-      ),
+      render: (r) => {
+        const charge = r.bookingCharge || {};
+        const amount = Number(charge.total || 0);
+        const rawStatus = charge.status || "pending";
+        const statusLabel = rawStatus.replace(/_/g, " ");
+        const isDone = rawStatus === "completed" || rawStatus === "paid";
+        const isNotReq = rawStatus === "not_required";
+        return (
+          <div style={{ display: "flex", flexDirection: "column", gap: "4px", alignItems: "flex-start" }}>
+            <span style={{ fontWeight: "600", color: "#0f172a" }}>
+              {isNotReq && amount === 0 ? "₦0" : `₦${amount.toLocaleString()}`}
+            </span>
+            <span
+              style={{
+                fontSize: "11px",
+                fontWeight: "600",
+                textTransform: "capitalize",
+                padding: "2px 8px",
+                borderRadius: "9999px",
+                background: isDone ? "#dcfce7" : isNotReq ? "#f1f5f9" : "#fef3c7",
+                color: isDone ? "#15803d" : isNotReq ? "#64748b" : "#b45309",
+                whiteSpace: "nowrap",
+              }}
+            >
+              {statusLabel}
+            </span>
+          </div>
+        );
+      },
     },
     {
       header: "Cost",
       accessor: "estimatedCost.totalCost",
       sortable: true,
       render: (r) => {
-        const displayCost =
-          (r.actualCost?.totalCost > 0 ? r.actualCost.totalCost : null) ??
-          (r.quote?.total > 0 ? r.quote.total : null) ??
-          (r.bookingCharge?.total > 0 ? r.bookingCharge.total : null) ??
-          r.estimatedCost?.totalCost ??
-          0;
+        const hasQuote = Number(r.quote?.total || 0) > 0;
+        const hasActual = Number(r.actualCost?.totalCost || 0) > 0;
+        const displayCost = hasActual
+          ? r.actualCost.totalCost
+          : hasQuote
+          ? r.quote.total
+          : r.estimatedCost?.totalCost ?? 0;
+        const payStatus = String(r.paymentStatus || "pending").toLowerCase();
+        const isPaid = payStatus === "paid" || payStatus === "completed";
+        const isFailed = payStatus === "failed";
         return (
-          <span style={{ fontWeight: "600" }}>
-            ₦{Number(displayCost).toLocaleString()}
-          </span>
+          <div style={{ display: "flex", flexDirection: "column", gap: "4px", alignItems: "flex-start" }}>
+            <span style={{ fontWeight: "600", color: "#0f172a" }}>
+              ₦{Number(displayCost).toLocaleString()}
+            </span>
+            <span
+              style={{
+                fontSize: "11px",
+                fontWeight: "600",
+                textTransform: "capitalize",
+                padding: "2px 8px",
+                borderRadius: "9999px",
+                background: isPaid ? "#dcfce7" : isFailed ? "#fee2e2" : "#fef3c7",
+                color: isPaid ? "#15803d" : isFailed ? "#b91c1c" : "#b45309",
+                whiteSpace: "nowrap",
+              }}
+            >
+              {payStatus.replace(/_/g, " ")}
+            </span>
+          </div>
         );
       },
     },

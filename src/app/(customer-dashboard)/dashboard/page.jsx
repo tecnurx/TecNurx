@@ -3,12 +3,7 @@
 import React, { useEffect, useState, useMemo, Suspense } from "react";
 import "./dashboard.css";
 import Link from "next/link";
-import {
-  Wrench,
-  Smartphone,
-  Shield,
-  ArrowRight,
-} from "lucide-react";
+import { Wrench, Smartphone, Shield, ArrowRight } from "lucide-react";
 import { authService } from "../../../../services/auth";
 import { repairService } from "../../../../services/repairs";
 import { deviceService } from "../../../../services/devices";
@@ -76,14 +71,20 @@ const getDeviceStatusInfo = (status) => {
   if (s.includes("review") || s.includes("further")) {
     return { label: "Further Review Required", className: "pill-review" };
   }
-  if (s.includes("not_eligible") || s.includes("ineligible") || s.includes("rejected")) {
+  if (
+    s.includes("not_eligible") ||
+    s.includes("ineligible") ||
+    s.includes("rejected")
+  ) {
     return { label: "Not Eligible", className: "pill-review" };
   }
   if (s === "pending_verification") {
     return { label: "Pending Verification", className: "pill-pending" };
   }
   return {
-    label: s ? s.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()) : "Registered",
+    label: s
+      ? s.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())
+      : "Registered",
     className: "pill-pending",
   };
 };
@@ -110,7 +111,10 @@ const formatIssue = (issue, category) => {
   let text =
     typeof issue === "string"
       ? issue
-      : issue.title || issue.name || issue.description || "Diagnostic assessment";
+      : issue.title ||
+        issue.name ||
+        issue.description ||
+        "Diagnostic assessment";
   // Strip any square bracketed metadata like [Category: ...] [Device: ...]
   text = text.replace(/\[.*?\]/g, "").trim();
   text = text.replace(/[.,;:]+$/, "").trim();
@@ -145,7 +149,11 @@ const formatRepairId = (id) => {
 // Helper to calculate progress step (1-6) and display metadata dynamically
 const getRepairStepInfo = (repair, trackData) => {
   if (!repair) return null;
-  const status = (trackData?.currentStatus || repair.status || "").toLowerCase();
+  const status = (
+    trackData?.currentStatus ||
+    repair.status ||
+    ""
+  ).toLowerCase();
 
   // If quote is provided / ready
   const isQuoteProvided =
@@ -166,7 +174,10 @@ const getRepairStepInfo = (repair, trackData) => {
     return {
       currentStep: 6,
       stepLabel: "Completed",
-      badgeText: status === "completed" || status === "delivered" ? "Completed" : "Out for delivery",
+      badgeText:
+        status === "completed" || status === "delivered"
+          ? "Completed"
+          : "Out for delivery",
       badgeClass: "status-badge-pill success",
       footnote: "Next step: your repaired device is on its way to you.",
       actionText: "Track repair",
@@ -240,9 +251,15 @@ const getRepairStepInfo = (repair, trackData) => {
   return {
     currentStep: 1,
     stepLabel: "Requested",
-    badgeText: status === "pending_quote" ? "Quote requested" : status ? status.replace(/_/g, " ") : "Quote requested",
+    badgeText:
+      status === "pending_quote"
+        ? "Quote requested"
+        : status
+          ? status.replace(/_/g, " ")
+          : "Quote requested",
     badgeClass: "status-badge-pill warning",
-    footnote: "Next step: engineer is assessing your device to prepare the repair quote.",
+    footnote:
+      "Next step: engineer is assessing your device to prepare the repair quote.",
     actionText: "Track repair",
     actionHref: `/dashboard/repairs/${repair._id || repair.id}`,
     isQuoteAction: false,
@@ -290,12 +307,13 @@ const DashboardContent = () => {
 
     const fetchData = async () => {
       try {
-        const [userRes, repairsRes, devicesRes, notifRes] = await Promise.allSettled([
-          authService.getCurrentUser(),
-          repairService.getUserRepairs(),
-          deviceService.getAllUserDevices(),
-          NotificationService.getNotifications(),
-        ]);
+        const [userRes, repairsRes, devicesRes, notifRes] =
+          await Promise.allSettled([
+            authService.getCurrentUser(),
+            repairService.getUserRepairs(),
+            deviceService.getAllUserDevices(),
+            NotificationService.getNotifications(),
+          ]);
 
         if (userRes.status === "fulfilled" && userRes.value) {
           setCurrentUser(userRes.value);
@@ -311,7 +329,9 @@ const DashboardContent = () => {
           // If there's an active repair, fetch its track data
           const active = list.find((r) => {
             const st = (r.status || "").toLowerCase();
-            return st !== "completed" && st !== "delivered" && !st.includes("cancel");
+            return (
+              st !== "completed" && st !== "delivered" && !st.includes("cancel")
+            );
           });
           if (active?._id) {
             repairService
@@ -323,7 +343,10 @@ const DashboardContent = () => {
                 }
               })
               .catch((err) => {
-                console.warn("Could not fetch track data for active repair:", err);
+                console.warn(
+                  "Could not fetch track data for active repair:",
+                  err,
+                );
               });
           }
         }
@@ -356,7 +379,7 @@ const DashboardContent = () => {
     if (currentUser?.fname) return currentUser.fname;
     if (currentUser?.firstName) return currentUser.firstName;
     if (currentUser?.name) return currentUser.name.split(" ")[0];
-    return "Tobi";
+    return "...";
   }, [currentUser]);
 
   // Dynamic time-based greeting
@@ -375,7 +398,12 @@ const DashboardContent = () => {
   // - If no query param, automatically renders new user UI when repairs and devices are both empty (0)
   const isNewUser = useMemo(() => {
     const viewParam = searchParams.get("view") || searchParams.get("state");
-    if (viewParam === "new_user" || viewParam === "new-user" || viewParam === "empty") return true;
+    if (
+      viewParam === "new_user" ||
+      viewParam === "new-user" ||
+      viewParam === "empty"
+    )
+      return true;
     if (viewParam === "normal" || viewParam === "active") return false;
     return repairs.length === 0 && devices.length === 0;
   }, [repairs, devices, searchParams]);
@@ -386,9 +414,7 @@ const DashboardContent = () => {
       const real = repairs.find((r) => {
         const st = (r.status || "").toLowerCase();
         return (
-          st !== "completed" &&
-          st !== "delivered" &&
-          !st.includes("cancel")
+          st !== "completed" && st !== "delivered" && !st.includes("cancel")
         );
       });
       if (real) return real;
@@ -411,12 +437,36 @@ const DashboardContent = () => {
       return activeTrackData.timeline;
     }
     return [
-      { status: "pending_quote", label: "Requested", completed: (activeStepInfo?.currentStep || 1) > 1 },
-      { status: "quote_provided", label: "Quote", completed: (activeStepInfo?.currentStep || 1) > 2 },
-      { status: "scheduled", label: "Scheduled", completed: (activeStepInfo?.currentStep || 1) > 3 },
-      { status: "engineer_assigned", label: "Assigned", completed: (activeStepInfo?.currentStep || 1) > 4 },
-      { status: "in_progress", label: "Repair", completed: (activeStepInfo?.currentStep || 1) > 5 },
-      { status: "completed", label: "Completed", completed: (activeStepInfo?.currentStep || 1) >= 6 },
+      {
+        status: "pending_quote",
+        label: "Requested",
+        completed: (activeStepInfo?.currentStep || 1) > 1,
+      },
+      {
+        status: "quote_provided",
+        label: "Quote",
+        completed: (activeStepInfo?.currentStep || 1) > 2,
+      },
+      {
+        status: "scheduled",
+        label: "Scheduled",
+        completed: (activeStepInfo?.currentStep || 1) > 3,
+      },
+      {
+        status: "engineer_assigned",
+        label: "Assigned",
+        completed: (activeStepInfo?.currentStep || 1) > 4,
+      },
+      {
+        status: "in_progress",
+        label: "Repair",
+        completed: (activeStepInfo?.currentStep || 1) > 5,
+      },
+      {
+        status: "completed",
+        label: "Completed",
+        completed: (activeStepInfo?.currentStep || 1) >= 6,
+      },
     ];
   }, [activeTrackData, activeStepInfo]);
 
@@ -428,8 +478,10 @@ const DashboardContent = () => {
   const activeIssueName = useMemo(() => {
     if (!activeRepair) return "";
     return formatIssue(
-      activeRepair.issueDescription || activeRepair.issue || activeRepair.serviceType,
-      activeRepair.issueCategory
+      activeRepair.issueDescription ||
+        activeRepair.issue ||
+        activeRepair.serviceType,
+      activeRepair.issueCategory,
     );
   }, [activeRepair]);
 
@@ -528,10 +580,7 @@ const DashboardContent = () => {
                 <h3 className="empty-section-title">Protection</h3>
                 <p className="empty-section-sub">No protection yet.</p>
               </div>
-              <Link
-                href="/dashboard/insurance"
-                className="btn-section-outline"
-              >
+              <Link href="/dashboard/insurance" className="btn-section-outline">
                 Make a claim
               </Link>
             </div>
@@ -546,18 +595,21 @@ const DashboardContent = () => {
               <div className="overview-hero-left stacked">
                 <span className="hero-pill-badge">
                   <span className="hero-pill-dot">●</span>
-                  {activeStepInfo.isQuoteAction ? "Action needed" : activeStepInfo.badgeText}
+                  {activeStepInfo.isQuoteAction
+                    ? "Action needed"
+                    : activeStepInfo.badgeText}
                 </span>
                 <div className="hero-text-block">
                   <h2 className="hero-main-title">
                     {activeStepInfo.isQuoteAction
                       ? "Your repair quote is ready"
                       : activeStepInfo.badgeText === "Quote requested"
-                      ? "Your repair order has been received"
-                      : `${activeDeviceName} repair is in progress`}
+                        ? "Your repair order has been received"
+                        : `${activeDeviceName} repair is in progress`}
                   </h2>
                   <p className="hero-sub-desc">
-                    {activeDeviceName} · {activeIssueName} · Repair #{formatRepairId(activeRepair._id || activeRepair.id)}
+                    {activeDeviceName} · {activeIssueName} · Repair #
+                    {formatRepairId(activeRepair._id || activeRepair.id)}
                   </p>
                 </div>
               </div>
@@ -574,9 +626,14 @@ const DashboardContent = () => {
               <div className="overview-hero-left stacked">
                 <span
                   className="hero-pill-badge"
-                  style={{ backgroundColor: "rgba(255,255,255,0.15)", color: "#ffffff" }}
+                  style={{
+                    backgroundColor: "rgba(255,255,255,0.15)",
+                    color: "#ffffff",
+                  }}
                 >
-                  <span className="hero-pill-dot" style={{ color: "#22c55e" }}>●</span>
+                  <span className="hero-pill-dot" style={{ color: "#22c55e" }}>
+                    ●
+                  </span>
                   All good
                 </span>
                 <div className="hero-text-block">
@@ -587,10 +644,7 @@ const DashboardContent = () => {
                 </div>
               </div>
 
-              <Link
-                href="/dashboard/repairs/book"
-                className="hero-action-btn"
-              >
+              <Link href="/dashboard/repairs/book" className="hero-action-btn">
                 Book a repair
               </Link>
             </div>
@@ -625,9 +679,12 @@ const DashboardContent = () => {
                   <>
                     <div className="active-repair-meta-row">
                       <div>
-                        <h3 className="active-repair-device-name">{activeDeviceName}</h3>
+                        <h3 className="active-repair-device-name">
+                          {activeDeviceName}
+                        </h3>
                         <p className="active-repair-device-sub">
-                          {activeIssueName} · Repair #{formatRepairId(activeRepair._id || activeRepair.id)}
+                          {activeIssueName} · Repair #
+                          {formatRepairId(activeRepair._id || activeRepair.id)}
                         </p>
                       </div>
 
@@ -653,8 +710,8 @@ const DashboardContent = () => {
                                 isCompleted
                                   ? "completed"
                                   : isActive
-                                  ? "active"
-                                  : "upcoming"
+                                    ? "active"
+                                    : "upcoming"
                               }`}
                             />
                           );
@@ -675,8 +732,8 @@ const DashboardContent = () => {
                                 isActive
                                   ? "active"
                                   : isCompleted
-                                  ? "completed"
-                                  : "upcoming"
+                                    ? "completed"
+                                    : "upcoming"
                               }`}
                             >
                               {step.label}
@@ -688,7 +745,8 @@ const DashboardContent = () => {
                       {/* Mobile Step Status Display */}
                       <div className="repair-mobile-step-summary">
                         <span className="repair-mobile-step-tag">
-                          Step {activeStepInfo.currentStep || 1} of {timelineSteps.length}
+                          Step {activeStepInfo.currentStep || 1} of{" "}
+                          {timelineSteps.length}
                         </span>
                         <span className="repair-mobile-step-name">
                           {activeStepInfo.badgeText}
@@ -696,18 +754,28 @@ const DashboardContent = () => {
                       </div>
                     </div>
 
-                    <p className="active-repair-footnote">{activeStepInfo.footnote}</p>
+                    <p className="active-repair-footnote">
+                      {activeStepInfo.footnote}
+                    </p>
                   </>
                 ) : (
                   <div style={{ padding: "12px 0 6px 0" }}>
                     <h3
                       className="active-repair-device-name"
-                      style={{ fontSize: "16px", color: "#374151", marginBottom: "6px" }}
+                      style={{
+                        fontSize: "16px",
+                        color: "#374151",
+                        marginBottom: "6px",
+                      }}
                     >
                       No active repair in progress
                     </h3>
-                    <p className="active-repair-device-sub" style={{ marginBottom: "18px" }}>
-                      Need a screen, battery, or component fixed? Book a repair in minutes.
+                    <p
+                      className="active-repair-device-sub"
+                      style={{ marginBottom: "18px" }}
+                    >
+                      Need a screen, battery, or component fixed? Book a repair
+                      in minutes.
                     </p>
                     <Link
                       href="/dashboard/repairs/book"
@@ -737,10 +805,15 @@ const DashboardContent = () => {
                     {displayDevices.map((dev) => {
                       const devName = formatDeviceName(dev);
                       const devCond = formatDeviceCondition(dev.condition);
-                      const statusInfo = getDeviceStatusInfo(dev.verificationStatus || dev.status);
+                      const statusInfo = getDeviceStatusInfo(
+                        dev.verificationStatus || dev.status,
+                      );
 
                       return (
-                        <div key={dev.id || dev._id} className="overview-device-row">
+                        <div
+                          key={dev.id || dev._id}
+                          className="overview-device-row"
+                        >
                           <div className="overview-device-left">
                             <div className="overview-device-icon">
                               <Smartphone size={22} />
@@ -749,7 +822,10 @@ const DashboardContent = () => {
                               <h4 className="overview-device-name">
                                 <Link
                                   href={`/dashboard/devices/${dev.id || dev._id}`}
-                                  style={{ color: "inherit", textDecoration: "none" }}
+                                  style={{
+                                    color: "inherit",
+                                    textDecoration: "none",
+                                  }}
                                 >
                                   {devName}
                                 </Link>
@@ -760,7 +836,9 @@ const DashboardContent = () => {
                             </div>
                           </div>
 
-                          <span className={`device-status-pill ${statusInfo.className}`}>
+                          <span
+                            className={`device-status-pill ${statusInfo.className}`}
+                          >
                             <span className="device-status-dot">●</span>
                             {statusInfo.label}
                           </span>
@@ -770,7 +848,10 @@ const DashboardContent = () => {
                   </div>
                 ) : (
                   <div style={{ padding: "12px 0 6px 0" }}>
-                    <p className="active-repair-device-sub" style={{ marginBottom: "18px" }}>
+                    <p
+                      className="active-repair-device-sub"
+                      style={{ marginBottom: "18px" }}
+                    >
                       You haven't registered any devices yet.
                     </p>
                     <Link
@@ -789,7 +870,10 @@ const DashboardContent = () => {
             <div className="overview-col-right">
               {/* Card 1: Quick actions */}
               <div className="overview-card">
-                <h2 className="overview-card-title" style={{ marginBottom: "16px" }}>
+                <h2
+                  className="overview-card-title"
+                  style={{ marginBottom: "16px" }}
+                >
                   Quick actions
                 </h2>
 
@@ -831,7 +915,10 @@ const DashboardContent = () => {
 
               {/* Card 2: Recent activity */}
               <div className="overview-card">
-                <h2 className="overview-card-title" style={{ marginBottom: "16px" }}>
+                <h2
+                  className="overview-card-title"
+                  style={{ marginBottom: "16px" }}
+                >
                   Recent activity
                 </h2>
 

@@ -20,6 +20,7 @@ import TecNurxLoader from "@/components/TecNurxLoader";
 const AdminDashboard = () => {
   const [loading, setLoading] = useState(true);
   const [payments, setPayments] = useState([]);
+  const [repairs, setRepairs] = useState([]);
   const [payStats, setPayStats] = useState({});
   const [userStats, setUserStats] = useState({});
   const [engStats, setEngStats] = useState({});
@@ -55,12 +56,14 @@ const AdminDashboard = () => {
 
         if (repairRes.status === "fulfilled") {
           const rData = repairRes.value;
-          const repairs =
+          const repairList =
             rData?.data?.repairs ||
             rData?.repairs ||
             (Array.isArray(rData?.data) ? rData.data : []);
-          const completedCount = Array.isArray(repairs)
-            ? repairs.filter((r) => r.status === "completed").length
+          const safeRepairs = Array.isArray(repairList) ? repairList : [];
+          setRepairs(safeRepairs);
+          const completedCount = safeRepairs.length > 0
+            ? safeRepairs.filter((r) => r.status === "completed").length
             : rData?.stats?.completed || 0;
           setCompletedRepairsCount(completedCount);
         }
@@ -178,7 +181,7 @@ const AdminDashboard = () => {
         ))}
       </div>
 
-      <AdminGraph />
+      <AdminGraph repairs={repairs} payments={payments} />
 
       {/* Recent Transactions Table */}
       <AdminTable
