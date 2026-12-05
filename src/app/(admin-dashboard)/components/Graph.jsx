@@ -41,6 +41,14 @@ const MONTH_NAMES = [
 const AdminGraph = ({ repairs = [], payments = [] }) => {
   const [metric, setMetric] = useState("revenue"); // "revenue" | "repairs"
 
+  const chartFontFamily = useMemo(() => {
+    if (typeof window !== "undefined") {
+      const bodyFont = window.getComputedStyle(document.body).fontFamily;
+      if (bodyFont) return bodyFont;
+    }
+    return '"Plus Jakarta Sans", sans-serif';
+  }, []);
+
   const targetYear = useMemo(() => {
     const dates = [
       ...repairs.map((r) => r.bookingCharge?.paidAt || r.createdAt),
@@ -121,6 +129,7 @@ const AdminGraph = ({ repairs = [], payments = [] }) => {
           ? `Monthly Transaction Flow (${targetYear})`
           : `Monthly Repair Bookings (${targetYear})`,
         font: {
+          family: chartFontFamily,
           size: 18,
           weight: "bold",
         },
@@ -132,8 +141,8 @@ const AdminGraph = ({ repairs = [], payments = [] }) => {
       },
       tooltip: {
         backgroundColor: "#1f2937",
-        titleFont: { size: 14 },
-        bodyFont: { size: 14 },
+        titleFont: { family: chartFontFamily, size: 14 },
+        bodyFont: { family: chartFontFamily, size: 14 },
         callbacks: {
           label: (context) =>
             isRevenue
@@ -150,6 +159,7 @@ const AdminGraph = ({ repairs = [], payments = [] }) => {
         ticks: {
           color: "#6b7280",
           font: {
+            family: chartFontFamily,
             size: 12,
           },
         },
@@ -165,6 +175,7 @@ const AdminGraph = ({ repairs = [], payments = [] }) => {
           callback: (value) =>
             isRevenue ? `₦${Number(value).toLocaleString()}` : value,
           font: {
+            family: chartFontFamily,
             size: 12,
           },
         },

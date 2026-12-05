@@ -1,4 +1,3 @@
-@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,200..800;1,200..800&display=swap");
 @import "../components/tecnurx-loader.css";
 
 html,
@@ -18,7 +17,15 @@ nextjs-portal,
   box-sizing: border-box;
   padding: 0;
   margin: 0;
-  font-family: "Plus Jakarta Sans", sans-serif !important;
+  font-family: var(--font-plus-jakarta-sans), "Plus Jakarta Sans", sans-serif !important;
+}
+
+*::placeholder,
+input,
+textarea,
+select,
+button {
+  font-family: var(--font-plus-jakarta-sans), "Plus Jakarta Sans", sans-serif !important;
 }
 
 a {
