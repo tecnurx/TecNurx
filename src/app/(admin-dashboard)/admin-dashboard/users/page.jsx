@@ -45,25 +45,34 @@ const AdminUsers = () => {
     {
       id: 1,
       title: "Total Users",
-      value: userStat?.totalUsers ?? users.length,
+      value: userStat?.total ?? userStat?.totalUsers ?? users.length,
       icon: <User size={24} />,
     },
     {
       id: 2,
       title: "Active Users",
-      value: userStat?.activeUsers ?? users.filter((u) => u.isActive !== false).length,
+      value:
+        userStat?.active ??
+        userStat?.activeUsers ??
+        users.filter((u) => u.isActive !== false).length,
       icon: <CircleCheck size={24} />,
     },
     {
       id: 3,
       title: "Verified Users",
-      value: userStat?.verifiedUsers ?? users.filter((u) => u.isVerified).length,
+      value:
+        userStat?.verified ??
+        userStat?.verifiedUsers ??
+        users.filter((u) => u.isVerified).length,
       icon: <CircleCheck size={24} />,
     },
     {
       id: 4,
       title: "Engineers",
-      value: userStat?.engineers ?? users.filter((u) => u.role === "engineer").length,
+      value:
+        userStat?.byRole?.eng ??
+        userStat?.engineers ??
+        users.filter((u) => u.role === "eng" || u.role === "engineer").length,
       icon: <UserCog size={24} />,
     },
   ];
@@ -96,21 +105,31 @@ const AdminUsers = () => {
       header: "Role",
       accessor: "role",
       sortable: true,
-      render: (u) => (
-        <span
-          style={{
-            padding: "3px 8px",
-            borderRadius: "10px",
-            fontSize: "12px",
-            fontWeight: "600",
-            textTransform: "capitalize",
-            background: u.role === "admin" ? "#fef3c7" : u.role === "engineer" ? "#e0f2fe" : "#f1f5f9",
-            color: u.role === "admin" ? "#b45309" : u.role === "engineer" ? "#0369a1" : "#475569",
-          }}
-        >
-          {u.role || "Customer"}
-        </span>
-      ),
+      render: (u) => {
+        const role = String(u.role || "user").toLowerCase();
+        const isAdmin = role === "admin";
+        const isEng = role === "eng" || role === "engineer";
+        const label = isEng
+          ? "Engineer"
+          : role === "user" || role === "customer"
+          ? "Customer"
+          : role;
+        return (
+          <span
+            style={{
+              padding: "3px 8px",
+              borderRadius: "10px",
+              fontSize: "12px",
+              fontWeight: "600",
+              textTransform: "capitalize",
+              background: isAdmin ? "#fef3c7" : isEng ? "#e0f2fe" : "#f1f5f9",
+              color: isAdmin ? "#b45309" : isEng ? "#0369a1" : "#475569",
+            }}
+          >
+            {label}
+          </span>
+        );
+      },
     },
     {
       header: "Gender",
@@ -160,10 +179,21 @@ const AdminUsers = () => {
       key: "role",
       label: "All Roles",
       options: [
-        { value: "customer", label: "Customer" },
-        { value: "engineer", label: "Engineer" },
-        { value: "admin", label: "Admin" },
+        { value: "user", label: "Customer" },
+        { value: "eng", label: "Engineer" },
+        { value: "partner", label: "Partner" },
+        // { value: "admin", label: "Admin" },
       ],
+      filterFn: (u, selectedValue) => {
+        const role = String(u.role || "").toLowerCase();
+        if (selectedValue === "user") {
+          return role === "user" || role === "customer";
+        }
+        if (selectedValue === "eng") {
+          return role === "eng" || role === "engineer";
+        }
+        return role === String(selectedValue).toLowerCase();
+      },
     },
   ];
 
