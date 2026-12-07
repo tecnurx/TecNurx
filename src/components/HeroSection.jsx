@@ -119,7 +119,7 @@ const HeroSection = () => {
 
             <p>
               Get professional repairs, protection plans, and new devices with
-              free pickup and delivery
+              affordable pickup and delivery
             </p>
 
             <Link

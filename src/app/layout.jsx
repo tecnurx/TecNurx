@@ -20,8 +20,24 @@ const plusJakartaSans = localFont({
 });
 
 export const metadata = {
-  title: "TecNurx",
-  description: "Fast, reliable device repair and insurance",
+  metadataBase: new URL("https://tecnurx.com"),
+  title: "TecNurx | Device Repair, Protection & Flexible Payment Plans",
+  description:
+    "Get professional phone and laptop repairs with flexible payment plans, affordable pickup and delivery, and expert diagnostics across Nigeria.",
+  openGraph: {
+    title: "TecNurx | Device Repair, Protection & Flexible Payment Plans",
+    description:
+      "Get professional phone and laptop repairs with flexible payment plans, affordable pickup and delivery, and expert diagnostics across Nigeria.",
+    url: "https://tecnurx.com",
+    siteName: "TecNurx",
+    type: "website",
+  },
+  twitter: {
+    card: "summary",
+    title: "TecNurx | Device Repair, Protection & Flexible Payment Plans",
+    description:
+      "Get professional phone and laptop repairs with flexible payment plans, affordable pickup and delivery, and expert diagnostics across Nigeria.",
+  },
   icons: {
     icon: "/favicon.png",
     apple: "/favicon.png",
