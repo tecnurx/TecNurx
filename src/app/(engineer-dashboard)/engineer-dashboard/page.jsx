@@ -68,7 +68,9 @@ const EngineerDashboard = () => {
   const [searchResult, setSearchResult] = useState(null);
   const [searchError, setSearchError] = useState(null);
 
-  const walletBalance = 150000;
+  const walletBalance = Number(
+    paymentStats?.walletBalance ?? paymentStats?.availableBalance ?? 0
+  );
 
   useEffect(() => {
     const fetchDashboardData = async () => {

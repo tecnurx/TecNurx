@@ -22,57 +22,11 @@ const EngineerWallet = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
 
-  const [walletBalance, setWalletBalance] = useState(150000);
-  const [totalEarned, setTotalEarned] = useState(450000);
-  const [totalWithdrawn, setTotalWithdrawn] = useState(300000);
+  const [walletBalance, setWalletBalance] = useState(0);
+  const [totalEarned, setTotalEarned] = useState(0);
+  const [totalWithdrawn, setTotalWithdrawn] = useState(0);
 
-  const [transactions, setTransactions] = useState([
-    {
-      id: "TXN-98412",
-      type: "credit",
-      title: "Repair Fee - iPhone 13 Screen",
-      ref: "REF: RPR-849102",
-      date: "2026-10-05 14:32",
-      amount: 45000,
-      status: "completed",
-    },
-    {
-      id: "TXN-98411",
-      type: "withdrawal",
-      title: "Bank Withdrawal to GTBank",
-      ref: "REF: WTH-773910",
-      date: "2026-10-03 09:15",
-      amount: 100000,
-      status: "completed",
-    },
-    {
-      id: "TXN-98410",
-      type: "credit",
-      title: "Repair Fee - MacBook Air Battery",
-      ref: "REF: RPR-772911",
-      date: "2026-09-28 11:20",
-      amount: 85000,
-      status: "completed",
-    },
-    {
-      id: "TXN-98409",
-      type: "withdrawal",
-      title: "Bank Withdrawal to Access Bank",
-      ref: "REF: WTH-662810",
-      date: "2026-09-20 16:45",
-      amount: 200000,
-      status: "completed",
-    },
-    {
-      id: "TXN-98408",
-      type: "credit",
-      title: "Repair Fee - Samsung S22 Charging Port",
-      ref: "REF: RPR-661029",
-      date: "2026-09-15 10:05",
-      amount: 35000,
-      status: "completed",
-    },
-  ]);
+  const [transactions, setTransactions] = useState([]);
 
   useEffect(() => {
     const fetchData = async () => {
