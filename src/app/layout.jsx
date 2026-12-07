@@ -38,6 +38,9 @@ export const metadata = {
     description:
       "Get professional phone and laptop repairs with flexible payment plans, affordable pickup and delivery, and expert diagnostics across Nigeria.",
   },
+  verification: {
+    google: "_epO2rCt_L3tMG5OHH9Y0zjOm4IBa9jxOsmSANFZq3g",
+  },
   icons: {
     icon: "/favicon.png",
     apple: "/favicon.png",
