@@ -34,6 +34,8 @@ const RepairDetailsPage = () => {
   const repairId = params.repairId;
 
   const [repair, setRepair] = useState(null);
+  const [activeTab, setActiveTab] = useState("overview");
+  const [showAdditionalQuote, setShowAdditionalQuote] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [lightboxIndex, setLightboxIndex] = useState(null);
@@ -489,7 +491,8 @@ const RepairDetailsPage = () => {
       {/* Accept / Decline Assignment Bar (Section D) */}
       {["engineer_assigned", "booked"].includes(
         (repair.status || "").toLowerCase()
-      ) && (
+      ) &&
+        repair?.assignment?.response !== "accepted" && (
         <div className="eng-detail-card" style={{ marginBottom: "20px" }}>
           <div
             style={{
@@ -582,12 +585,111 @@ const RepairDetailsPage = () => {
         </div>
       )}
 
-      {/* 2-Column Detail Grid */}
-      <div className="eng-detail-grid">
-        {/* Left Column: Device & Issue, Send Quote, Parts Used */}
-        <div className="eng-detail-col">
-          {/* Device & Issue */}
-          <div className="eng-detail-card">
+      {/* Stage-Aware Tab Bar */}
+      {(() => {
+        const statusLower = (repair.status || "").toLowerCase();
+        const isPendingAcceptance =
+          ["engineer_assigned", "booked"].includes(statusLower) &&
+          repair?.assignment?.response !== "accepted";
+        const isInProgressOrLater = [
+          "quote_accepted",
+          "in_progress",
+          "awaiting_parts",
+          "repair_in_progress",
+          "repair_completed",
+          "quality_check",
+          "out_for_delivery",
+          "completed",
+          "delivered",
+        ].includes(statusLower);
+
+        const tabs = [
+          { id: "overview", label: "Overview & Logistics" },
+          ...(!isPendingAcceptance
+            ? [
+                { id: "diagnosis", label: "Diagnostic Report" },
+                { id: "quote", label: "Quote" },
+                { id: "parts", label: "Repair & Parts" },
+              ]
+            : []),
+        ];
+
+        const currentTab = tabs.some((t) => t.id === activeTab)
+          ? activeTab
+          : "overview";
+
+        return (
+          <>
+            <div className="eng-tabs-bar" role="tablist">
+              {tabs.map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={currentTab === tab.id}
+                  className={`eng-tab-btn ${currentTab === tab.id ? "active" : ""}`}
+                  onClick={() => setActiveTab(tab.id)}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {/* 2-Column Detail Grid */}
+            <div className="eng-detail-grid">
+              {/* Left Column: Active Tab Workspace */}
+              <div className="eng-detail-col">
+                {currentTab === "overview" && (
+                  <>
+                    {/* Logistics & QC Milestones */}
+                    {!isPendingAcceptance && (
+                    <div className="eng-detail-card">
+                      <h2 className="eng-detail-card-title">
+                        <CheckCircle2 size={19} />
+                        <span>Logistics &amp; QC milestones</span>
+                      </h2>
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+                        {[
+                          { key: "device_collected", tsKey: "deviceCollectedAt", label: "Device Collected" },
+                          { key: "quality_check", tsKey: "qualityCheckAt", label: "Quality Check" },
+                          { key: "out_for_delivery", tsKey: "outForDeliveryAt", label: "Out for Delivery" },
+                          { key: "delivered", tsKey: "deliveredAt", label: "Delivered" },
+                          { key: "returned", tsKey: "returnedAt", label: "Returned" },
+                        ].map((m) => {
+                          const recordedAt =
+                            repair?.milestones?.[m.tsKey] ||
+                            repair?.milestones?.[m.key];
+                          const isDone =
+                            Boolean(recordedAt) ||
+                            (repair.status || "").toLowerCase() === m.key;
+                          const isBusy = milestoneLoading === m.key;
+                          return (
+                            <button
+                              key={m.key}
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => handleRecordMilestone(m.key)}
+                              style={{
+                                padding: "8px 12px",
+                                borderRadius: "9999px",
+                                border: isDone ? "1px solid #86efac" : "1px solid #cbd5e1",
+                                background: isDone ? "#dcfce7" : "#f8fafc",
+                                color: isDone ? "#166534" : "#0f172a",
+                                fontSize: "12.5px",
+                                fontWeight: 600,
+                                cursor: isBusy ? "wait" : "pointer",
+                              }}
+                            >
+                              {isBusy ? "Saving..." : isDone ? `✓ ${m.label}` : m.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    )}
+
+                    {/* Device & Issue */}
+                    <div className="eng-detail-card">
             <h2 className="eng-detail-card-title">
               <Smartphone size={19} />
               <span>Device &amp; fault details</span>
@@ -662,8 +764,11 @@ const RepairDetailsPage = () => {
               </div>
             )}
           </div>
+          </>
+          )}
 
           {/* Submit Diagnostic Report (Section D) */}
+          {currentTab === "diagnosis" && (
           <div className="eng-detail-card">
             <h2 className="eng-detail-card-title">
               <Wrench size={19} />
@@ -805,52 +910,36 @@ const RepairDetailsPage = () => {
               )}
             </button>
           </div>
+          )}
 
-          {/* Logistics & QC Milestones */}
+          {/* Quote & Additional Quote Tab */}
+          {currentTab === "quote" && (
+          <>
           <div className="eng-detail-card">
-            <h2 className="eng-detail-card-title">
-              <CheckCircle2 size={19} />
-              <span>Logistics &amp; QC milestones</span>
-            </h2>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
-              {[
-                { key: "device_collected", label: "Device Collected" },
-                { key: "quality_check", label: "Quality Check" },
-                { key: "out_for_delivery", label: "Out for Delivery" },
-                { key: "delivered", label: "Delivered" },
-                { key: "returned", label: "Returned" },
-              ].map((m) => {
-                const recordedAt = repair?.milestones?.[m.key];
-                const isDone = Boolean(recordedAt);
-                const isBusy = milestoneLoading === m.key;
-                return (
-                  <button
-                    key={m.key}
-                    type="button"
-                    disabled={Boolean(milestoneLoading)}
-                    onClick={() => handleRecordMilestone(m.key)}
-                    className={isDone ? "eng-btn-primary" : "eng-btn-outline"}
-                    style={{
-                      fontSize: "12.5px",
-                      padding: "7px 12px",
-                      background: isDone ? "#15803d" : undefined,
-                      borderColor: isDone ? "#15803d" : undefined,
-                      color: isDone ? "#ffffff" : undefined,
-                    }}
-                  >
-                    {isBusy ? "Saving..." : isDone ? `✓ ${m.label}` : m.label}
-                  </button>
-                );
-              })}
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: "12px",
+                flexWrap: "wrap",
+                marginBottom: "14px",
+              }}
+            >
+              <h2 className="eng-detail-card-title" style={{ margin: 0 }}>
+                <FileText size={19} />
+                <span>Send quote to customer</span>
+              </h2>
+              <button
+                type="button"
+                className="eng-btn-outline"
+                onClick={() => setShowAdditionalQuote((prev) => !prev)}
+                style={{ padding: "8px 14px", fontSize: "13px" }}
+              >
+                <Plus size={14} />
+                <span>{showAdditionalQuote ? "Hide Additional Quote" : "Additional Quote"}</span>
+              </button>
             </div>
-          </div>
-
-          {/* Send Quote to Customer */}
-          <div className="eng-detail-card">
-            <h2 className="eng-detail-card-title">
-              <FileText size={19} />
-              <span>Send quote to customer</span>
-            </h2>
 
             <div className="eng-form-grid-2">
               <div className="eng-field" style={{ marginBottom: 0 }}>
@@ -928,185 +1017,11 @@ const RepairDetailsPage = () => {
             </button>
           </div>
 
-          {/* Parts Used */}
-          <div className="eng-detail-card">
-            <h2 className="eng-detail-card-title">
-              <Wrench size={19} />
-              <span>Parts used</span>
-            </h2>
-
-            {parts.length === 0 ? (
-              <p style={{ color: "#64748b", fontSize: "14px", marginBottom: "16px" }}>
-                No parts recorded yet.
-              </p>
-            ) : (
-              parts.map((part, index) => (
-                <div key={index} className="eng-part-row">
-                  <input
-                    type="text"
-                    placeholder="Part name (e.g. LCD Screen)"
-                    value={part.partName}
-                    onChange={(e) =>
-                      handlePartChange(index, "partName", e.target.value)
-                    }
-                    className="eng-input"
-                  />
-                  <input
-                    type="number"
-                    placeholder="Qty"
-                    min="1"
-                    value={part.quantity}
-                    onChange={(e) =>
-                      handlePartChange(index, "quantity", e.target.value)
-                    }
-                    className="eng-input"
-                  />
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    placeholder="₦ Cost"
-                    value={formatMoneyInput(part.cost)}
-                    onChange={(e) =>
-                      handlePartChange(index, "cost", sanitizeMoneyInput(e.target.value))
-                    }
-                    className="eng-input"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => handleRemovePart(index)}
-                    className="eng-icon-remove"
-                    title="Remove part"
-                  >
-                    <X size={16} />
-                  </button>
-                </div>
-              ))
-            )}
-
-            <div className="eng-btn-row" style={{ marginTop: "14px" }}>
-              <button type="button" onClick={handleAddPart} className="eng-btn-outline">
-                <Plus size={15} />
-                <span>Add Part</span>
-              </button>
-
-              <button type="button" onClick={handleSaveParts} className="eng-btn-primary">
-                <Save size={15} />
-                <span>Save Parts</span>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Right Column: Customer Info, Repair Notes, Additional Work */}
-        <div className="eng-detail-col">
-          {/* Customer Information */}
-          <div className="eng-detail-card">
-            <h2 className="eng-detail-card-title">
-              <User size={19} />
-              <span>Customer information</span>
-            </h2>
-
-            <div className="eng-customer-head">
-              {repair.user?.photo ? (
-                <Image
-                  src={repair.user.photo}
-                  alt={`${repair.user.fname} ${repair.user.lname}`}
-                  width={52}
-                  height={52}
-                  className="eng-customer-avatar"
-                />
-              ) : (
-                <div className="eng-customer-initials">{customerInitials}</div>
-              )}
-              <div>
-                <h3 style={{ margin: "0 0 2px", fontSize: "16px", color: "#111827" }}>
-                  {repair.user?.fname} {repair.user?.lname}
-                </h3>
-                <p style={{ margin: 0, fontSize: "13px", color: "#64748b" }}>
-                  {repair.user?.email}
-                </p>
-              </div>
-            </div>
-
-            <div className="eng-kv-list">
-              <div className="eng-kv-row">
-                <span className="eng-kv-label">Phone</span>
-                <span className="eng-kv-value">
-                  {repair.user?.phoneNumber || "—"}
-                </span>
-              </div>
-              <div className="eng-kv-row">
-                <span className="eng-kv-label">Service type</span>
-                <span className="eng-kv-value" style={{ textTransform: "capitalize" }}>
-                  {repair.serviceType?.replace(/_/g, " ") || "—"}
-                </span>
-              </div>
-            </div>
-
-            {repair.pickupAddress && (
-              <div className="eng-address-box">
-                <MapPin size={17} style={{ flexShrink: 0, marginTop: "2px" }} />
-                <div>
-                  <strong style={{ display: "block", color: "#111827" }}>
-                    {repair.pickupAddress.label || "Pickup Address"}
-                  </strong>
-                  <span>
-                    {repair.pickupAddress.formattedAddress ||
-                      [
-                        repair.pickupAddress.streetAddress,
-                        repair.pickupAddress.city,
-                        repair.pickupAddress.state,
-                      ]
-                        .filter(Boolean)
-                        .join(", ")}
-                  </span>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Repair Notes */}
-          <div className="eng-detail-card">
-            <h2 className="eng-detail-card-title">
-              <FileText size={19} />
-              <span>Repair notes</span>
-            </h2>
-
-            <div className="eng-field">
-              <textarea
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="Enter repair notes, findings, resolution steps..."
-                rows={4}
-                className="eng-textarea"
-              />
-            </div>
-
-            <button
-              type="button"
-              onClick={handleSaveNote}
-              disabled={noteSaving || !notes.trim()}
-              className="eng-btn-primary"
-            >
-              {noteSaving ? (
-                <>
-                  <Loader2 size={15} className="notif-spinner" />
-                  <span>Saving...</span>
-                </>
-              ) : (
-                <>
-                  <Save size={15} />
-                  <span>Save Note</span>
-                </>
-              )}
-            </button>
-          </div>
-
-          {/* Request Additional Work */}
+          {showAdditionalQuote && (
           <div className="eng-detail-card">
             <h2 className="eng-detail-card-title">
               <AlertCircle size={19} />
-              <span>Request additional work</span>
+              <span>Additional quote</span>
             </h2>
 
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
@@ -1126,7 +1041,6 @@ const RepairDetailsPage = () => {
                   placeholder="0"
                 />
               </div>
-
               <div className="eng-field">
                 <label>Labour cost (₦)</label>
                 <input
@@ -1145,31 +1059,15 @@ const RepairDetailsPage = () => {
               </div>
             </div>
 
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                fontSize: "13px",
-                color: "#475569",
-                marginBottom: "12px",
-                padding: "8px 12px",
-                backgroundColor: "#f8fafc",
-                borderRadius: "8px",
-              }}
-            >
-              <span>Total additional cost</span>
-              <strong style={{ color: "#0f172a" }}>
-                ₦
-                {(
-                  Number(extraWorkForm.parts || 0) +
-                  Number(extraWorkForm.labour || 0)
-                ).toLocaleString()}
+            <div className="eng-quote-total-bar">
+              <span style={{ color: "#64748b", fontWeight: 500 }}>Additional Quote Total</span>
+              <strong style={{ color: "#111827", fontSize: "16px" }}>
+                ₦{(Number(extraWorkForm.parts || 0) + Number(extraWorkForm.labour || 0)).toLocaleString()}
               </strong>
             </div>
 
             <div className="eng-field">
-              <label>Extra fault discovered</label>
+              <label>Explanation / note for customer</label>
               <textarea
                 rows={3}
                 className="eng-textarea"
@@ -1177,7 +1075,7 @@ const RepairDetailsPage = () => {
                 onChange={(e) =>
                   setExtraWorkForm((prev) => ({ ...prev, note: e.target.value }))
                 }
-                placeholder="Explain the extra fault discovered mid-repair..."
+                placeholder="Explain why additional work is required..."
               />
             </div>
 
@@ -1259,12 +1157,196 @@ const RepairDetailsPage = () => {
                   <span>Sending...</span>
                 </>
               ) : (
-                <span>Send Additional Work Request</span>
+                <span>Send Additional Quote</span>
               )}
             </button>
           </div>
+          )}
+          </>
+          )}
+
+          {/* Parts Used & Repair Notes */}
+          {currentTab === "parts" && (
+          <>
+          <div className="eng-detail-card">
+            <h2 className="eng-detail-card-title">
+              <Wrench size={19} />
+              <span>Parts used</span>
+            </h2>
+
+            {parts.length === 0 ? (
+              <p style={{ color: "#64748b", fontSize: "14px", marginBottom: "16px" }}>
+                No parts recorded yet.
+              </p>
+            ) : (
+              parts.map((part, index) => (
+                <div key={index} className="eng-part-row">
+                  <input
+                    type="text"
+                    placeholder="Part name (e.g. LCD Screen)"
+                    value={part.partName}
+                    onChange={(e) =>
+                      handlePartChange(index, "partName", e.target.value)
+                    }
+                    className="eng-input"
+                  />
+                  <input
+                    type="number"
+                    placeholder="Qty"
+                    min="1"
+                    value={part.quantity}
+                    onChange={(e) =>
+                      handlePartChange(index, "quantity", e.target.value)
+                    }
+                    className="eng-input"
+                  />
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="₦ Cost"
+                    value={formatMoneyInput(part.cost)}
+                    onChange={(e) =>
+                      handlePartChange(index, "cost", sanitizeMoneyInput(e.target.value))
+                    }
+                    className="eng-input"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleRemovePart(index)}
+                    className="eng-icon-remove"
+                    title="Remove part"
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
+              ))
+            )}
+
+            <div className="eng-btn-row" style={{ marginTop: "14px" }}>
+              <button type="button" onClick={handleAddPart} className="eng-btn-outline">
+                <Plus size={15} />
+                <span>Add Part</span>
+              </button>
+
+              <button type="button" onClick={handleSaveParts} className="eng-btn-primary">
+                <Save size={15} />
+                <span>Save Parts</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Repair Notes */}
+          <div className="eng-detail-card">
+            <h2 className="eng-detail-card-title">
+              <FileText size={19} />
+              <span>Repair notes</span>
+            </h2>
+
+            <div className="eng-field">
+              <textarea
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Enter repair notes, findings, resolution steps..."
+                rows={4}
+                className="eng-textarea"
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={handleSaveNote}
+              disabled={noteSaving || !notes.trim()}
+              className="eng-btn-primary"
+            >
+              {noteSaving ? (
+                <>
+                  <Loader2 size={15} className="notif-spinner" />
+                  <span>Saving...</span>
+                </>
+              ) : (
+                <>
+                  <Save size={15} />
+                  <span>Save Note</span>
+                </>
+              )}
+            </button>
+          </div>
+          </>
+          )}
+        </div>
+
+        {/* Right Column: Persistent Customer Info */}
+        <div className="eng-detail-col">
+          {/* Customer Information */}
+          <div className="eng-detail-card">
+            <h2 className="eng-detail-card-title">
+              <User size={19} />
+              <span>Customer information</span>
+            </h2>
+
+            <div className="eng-customer-head">
+              {repair.user?.photo ? (
+                <Image
+                  src={repair.user.photo}
+                  alt={`${repair.user.fname} ${repair.user.lname}`}
+                  width={52}
+                  height={52}
+                  className="eng-customer-avatar"
+                />
+              ) : (
+                <div className="eng-customer-initials">{customerInitials}</div>
+              )}
+              <div>
+                <h3 style={{ margin: "0 0 2px", fontSize: "16px", color: "#111827" }}>
+                  {repair.user?.fname} {repair.user?.lname}
+                </h3>
+                <p style={{ margin: 0, fontSize: "13px", color: "#64748b" }}>
+                  {repair.user?.email}
+                </p>
+              </div>
+            </div>
+
+            <div className="eng-kv-list">
+              <div className="eng-kv-row">
+                <span className="eng-kv-label">Phone</span>
+                <span className="eng-kv-value">
+                  {repair.user?.phoneNumber || "—"}
+                </span>
+              </div>
+              <div className="eng-kv-row">
+                <span className="eng-kv-label">Service type</span>
+                <span className="eng-kv-value" style={{ textTransform: "capitalize" }}>
+                  {repair.serviceType?.replace(/_/g, " ") || "—"}
+                </span>
+              </div>
+            </div>
+
+            {repair.pickupAddress && (
+              <div className="eng-address-box">
+                <MapPin size={17} style={{ flexShrink: 0, marginTop: "2px" }} />
+                <div>
+                  <strong style={{ display: "block", color: "#111827" }}>
+                    {repair.pickupAddress.label || "Pickup Address"}
+                  </strong>
+                  <span>
+                    {repair.pickupAddress.formattedAddress ||
+                      [
+                        repair.pickupAddress.streetAddress,
+                        repair.pickupAddress.city,
+                        repair.pickupAddress.state,
+                      ]
+                        .filter(Boolean)
+                        .join(", ")}
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       </div>
+          </>
+        );
+      })()}
 
       <ImageLightbox
         images={repair.photos || []}
